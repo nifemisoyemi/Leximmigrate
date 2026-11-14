@@ -397,3 +397,29 @@ footer a:hover{color:#fff}
   .nav.open .nav-links{display:flex;flex-direction:column;position:absolute;top:74px;left:0;right:0;
     background:var(--paper);padding:18px 24px;border-bottom:1px solid var(--line);gap:1rem;z-index:60}
 }
+
+/* --- Filing packet ---------------------------------------------------------- */
+.packet-actions{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0 8px} 
+.packet-list{margin:12px 0 0 1.3rem;display:flex;flex-direction:column;gap:8px} 
+.doc-name:hover{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+/* --- Forms library (portal "Forms" page) ----------------------------------- */
+.forms-rules{background:var(--honey-soft);border:1.5px solid var(--honey-deep);border-radius:var(--radius);
+  padding:20px 24px;margin-bottom:8px}
+.forms-rules h2{font-family:"Public Sans",sans-serif;font-weight:700;font-size:1.05rem;margin-bottom:10px}
+.forms-rules ul{padding-left:20px;display:flex;flex-direction:column;gap:8px;max-width:78ch}
+.forms-group-h{margin-top:34px;margin-bottom:14px}
+.form-card{display:flex;gap:20px;align-items:flex-start;background:var(--paper-2);border:1px solid var(--line);
+  border-radius:var(--radius);padding:22px;margin-bottom:14px;scroll-margin-top:90px}
+.form-code{flex-shrink:0;min-width:92px;text-align:center;font-family:"Fraunces",serif;font-weight:600;
+  font-size:1.15rem;color:var(--brand-deep);background:var(--sky);border-radius:12px;padding:12px 10px}
+.form-main{min-width:0}
+.form-main h3{font-family:"Public Sans",sans-serif;font-weight:700;font-size:1.08rem;margin-bottom:6px}
+.form-main p{max-width:72ch;margin-bottom:10px}
+.form-who{color:var(--ink)}
+.form-tip{background:var(--sky);border-radius:10px;padding:10px 14px;font-size:.94rem}
+.forms-pointer{margin-top:22px;color:var(--muted);font-size:.95rem}
+.forms-pointer a{color:var(--brand);font-weight:600}
+@media (max-width:640px){
+  .form-card{flex-direction:column;gap:12px}
+  .form-code{min-width:0}
+}

@@ -1,0 +1,46 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Forms — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <span class="eyebrow">Forms</span>
+  <h1 class="app-h1">Every form you might need, in one place.</h1>
+  <p class="app-sub">These are the official U.S. government forms for your citizenship application. Each button takes you to the form on the USCIS website.</p>
+
+  {% if represented %}
+    <div class="step-note" style="margin:0 0 26px">Your attorney prepares and files these forms for you. This page is here so you can see what is being filed on your behalf.</div>
+  {% endif %}
+
+  <div class="forms-rules">
+    <h2>Before you download anything</h2>
+    <ul>
+      <li><strong>Most people only need the first form, the N-400.</strong> The others are for special situations. Each one says who it is for.</li>
+      <li><strong>Download each form right before you fill it out.</strong> USCIS updates its forms and will send back an old version.</li>
+      <li><strong>The forms are free.</strong> Never pay a website for a blank form.</li>
+    </ul>
+  </div>
+
+  {% for group in groups %}
+    <h2 class="portal-h2 forms-group-h">{{ group.label }}</h2>
+    {% for form in group.forms %}
+      <article class="form-card" id="form-{{ form.code|slugify }}">
+        <div class="form-code">{{ form.code }}</div>
+        <div class="form-main">
+          <h3>{{ form.name }}</h3>
+          <p>{{ form.summary }}</p>
+          <p class="form-who"><strong>Who needs it:</strong> {{ form.who_needs }}</p>
+          {% if form.tip %}<p class="form-tip"><strong>Good to know:</strong> {{ form.tip }}</p>{% endif %}
+          <a class="btn btn-ghost btn-sm" href="{{ form.url }}" target="_blank" rel="noopener">Get Form {{ form.code }} from USCIS ↗</a>
+        </div>
+      </article>
+    {% endfor %}
+  {% empty %}
+    <div class="step-card"><p>Forms for this application are being added. Check back soon.</p></div>
+  {% endfor %}
+
+  {% if not represented %}
+    <div class="step-note" style="margin-top:30px">
+      Finished filling out your N-400? Upload it on the <a href="{% url 'portal:application' %}"><strong>Application</strong></a> page so it becomes part of your filing packet.
+    </div>
+  {% endif %}
+{% endblock %}

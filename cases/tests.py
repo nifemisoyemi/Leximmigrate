@@ -105,6 +105,27 @@ class SelfCertifyTests(CasesTestBase):
         gate_completed_at = self.gate_step(case).completed_at
         services.self_certify(case)   # already ACTIVE — must not re-run
         self.assertEqual(self.gate_step(case).completed_at, gate_completed_at)
+    
+    def test_reopen_after_self_certify_returns_to_gathering(self):
+        case = self.make_paid_case(self.diy)
+        services.self_certify(case)
+        services.reopen_self_certified(case)
+        case.refresh_from_db()
+        self.assertEqual(case.status, Case.Status.GATHERING)
+        self.assertEqual(self.gate_step(case).status, CaseStep.Status.AVAILABLE)
+
+    def test_reopen_is_refused_for_review_tiers(self):
+        case = self.make_paid_case(self.review)
+        self.add_doc(case, 1); services.submit_for_review(case); services.pass_review(case)
+        services.reopen_self_certified(case)
+        case.refresh_from_db()
+        self.assertEqual(case.status, Case.Status.ACTIVE)   # unchanged
+
+    def test_packet_ready_after_certify_not_before(self):
+        case = self.make_paid_case(self.diy)
+        self.assertFalse(services.packet_ready(case))
+        services.self_certify(case)
+        self.assertTrue(services.packet_ready(case))
 
 
 class OptionBReviewFlowTests(CasesTestBase):

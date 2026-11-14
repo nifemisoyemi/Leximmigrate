@@ -15,7 +15,7 @@ template flagged requires_review_to_unlock stays locked until `active`.
 
 from django.utils import timezone
 from .models import Case, CaseStep, Document
-from cases.notifications import send_documents_submitted, send_review_passed
+from cases.notifications import send_documents_submitted, send_review_passed, send_packet_ready
 
 def _step(case, *, gate=False, order=None):
     qs = case.steps.select_related("template")
@@ -94,6 +94,7 @@ def self_certify(case):
         gate.completed_at = timezone.now()
         gate.save(update_fields=["status", "completed_at"])
         _unlock_next_after(case, gate)
+    send_packet_ready(case)
 
 
 def pass_review(case, reviewer=None):
@@ -122,6 +123,7 @@ def pass_review(case, reviewer=None):
                 s.save(update_fields=["status"])
             break
     send_review_passed(case)
+    send_packet_ready(case)
 
 
 def return_for_changes(case):
@@ -135,3 +137,36 @@ def return_for_changes(case):
     if gate:
         gate.status = CaseStep.Status.AVAILABLE
         gate.save(update_fields=["status"])
+
+def reopen_self_certified(case):
+    """Non-review tiers only: un-certify so the client can edit documents again.
+    (Review tiers use withdraw_review before the attorney acts; after approval
+    the set stays locked — that's intentional.)"""
+    if case.package.tier.includes_document_review:
+        return
+    if case.status != Case.Status.ACTIVE:
+        return
+    case.status = Case.Status.GATHERING
+    case.save(update_fields=["status"])
+    gate = _step(case, gate=True)
+    if gate:
+        gate.status = CaseStep.Status.AVAILABLE
+        gate.completed_at = None
+        gate.save(update_fields=["status", "completed_at"])
+ 
+ 
+def packet_ready(case):
+    """The filing packet exists once the document gate is complete:
+    self-certified (DIY) or attorney-approved (review tiers)."""
+    if case.status != Case.Status.ACTIVE:
+        return False
+    gate = _step(case, gate=True)
+    return bool(gate and gate.status == CaseStep.Status.COMPLETE)
+ 
+ 
+def client_can_edit_documents(case):
+    """Who may add/remove/re-toggle documents right now."""
+    if case.status == Case.Status.GATHERING:
+        return True
+    # Self-serve tiers keep editing rights after certifying (no attorney to invalidate).
+    return case.status == Case.Status.ACTIVE and not case.package.tier.includes_document_review

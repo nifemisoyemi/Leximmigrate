@@ -26,6 +26,8 @@
     </div>
   {% endif %}
 
+  <p class="forms-pointer">Not sure which forms you need? <a href="{% url 'portal:forms' %}">See every form, explained in plain English →</a></p>
+
   <h2 class="portal-h2" style="margin-top:34px">{% if represented %}Your draft (optional){% else %}Upload your completed draft{% endif %}</h2>
   {% for entry in required %}
     {% include "portal/_doc_category.html" %}

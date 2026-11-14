@@ -12,12 +12,28 @@
       <h3>{{ current_case_step.template.title }}</h3></div>
       <span class="nc-arrow">→</span>
     </a>
+    {% else %}
+    <a class="next-card" href="{% url 'portal:resources' %}">
+      <div><span class="nc-label">All steps complete</span>
+      <h3>Keep studying for your interview</h3></div>
+      <span class="nc-arrow">→</span>
+    </a>
     {% endif %}
+
+    {% if packet_ready %}
+    <a class="next-card" href="{% url 'portal:packet' %}">
+      <div><span class="nc-label">Ready to file</span>
+      <h3>Open your filing packet</h3></div>
+      <span class="nc-arrow">→</span>
+    </a>
+    {% else %}
     <a class="next-card" href="{% url 'portal:documents' %}">
       <div><span class="nc-label">Get ahead</span>
       <h3>Start gathering your documents</h3></div>
       <span class="nc-arrow">→</span>
     </a>
+    {% endif %}
+
     <a class="next-card" href="{% url 'portal:appointments' %}">
       <div><span class="nc-label">Attorney time</span>
       <h3>Schedule a meeting</h3></div>

@@ -6,8 +6,9 @@ Access rule: portal requires an active Case; a Case only exists because a
 payment confirmed — so "has a case" IS the privilege check.
 """
 
+import io, zipfile
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.template import Context, Template
@@ -17,7 +18,8 @@ from django.urls import reverse
 from cases import services
 from cases.models import Case, CaseStep, Document, Lead
 from cases.monday import REASON_PACKAGE_QUESTION, push_lead
-from catalog.models import DocumentCategory, Question, WorkflowStepTemplate
+from cases.notifications import send_packet_ready
+from catalog.models import DocumentCategory, OfficialForm, Question, WorkflowStepTemplate
 
 SECTIONS = {
     
@@ -56,6 +58,7 @@ def dashboard(request):
         "total_count": len(steps),
         "pct": int(done / len(steps) * 100) if steps else 0,
         "active": "case",
+        "packet_ready": services.packet_ready(case),
     })
 
 
@@ -120,6 +123,8 @@ def step_detail(request, step_id):
         ),
         "can_uncomplete": step.status == CaseStep.Status.COMPLETE and not step.template.is_document_gate,
         "next_step": _next_open_step(),
+        "packet_ready": services.packet_ready(case),
+        "acuity_owner_id": settings.ACUITY_OWNER_ID,
     })
 
 
@@ -202,7 +207,7 @@ def documents(request):
     if not case:
         return redirect("accounts:home")
 
-    can_edit = case.status == Case.Status.GATHERING
+    can_edit = services.client_can_edit_documents(case)
     frozen = case.status == Case.Status.PENDING_REVIEW
 
     all_categories = list(
@@ -275,6 +280,11 @@ def documents(request):
             messages.success(request, "Submission withdrawn — you can edit your documents again.")
             return redirect("portal:documents")
 
+        if action == "reopen":
+            services.reopen_self_certified(case)
+            messages.success(request, "Checklist reopened — make your changes, then confirm again when you're done.")
+            return redirect("portal:documents")
+
         return redirect("portal:documents")
 
     # ---- build display structure -------------------------------------------
@@ -307,6 +317,9 @@ def documents(request):
         "with_docs_count": with_docs,
         "ready": with_docs == len(applicable) and len(applicable) > 0,
         "needs_fixes": needs_fixes,
+        "packet_ready": services.packet_ready(case),
+        "can_reopen": (case.status == Case.Status.ACTIVE
+                       and not case.package.tier.includes_document_review),
     })
 
 
@@ -433,7 +446,94 @@ def application(request):
         "ready": _forms_ready(case, forms, toggled_ids),
         "is_complete": bool(case_step and case_step.status == CaseStep.Status.COMPLETE),
     })
+
+@login_required
+def packet(request):
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+    if not services.packet_ready(case):
+        return redirect("portal:dashboard")
  
+    docs = (case.documents.select_related("category")
+            .exclude(status=Document.Status.REJECTED)
+            .order_by("category__is_form", "category__order", "uploaded_at"))
+    # is_form=True sorts after False, so reverse to put forms first:
+    docs = sorted(docs, key=lambda d: (not d.category.is_form, d.category.order, d.uploaded_at))
+ 
+    groups = []
+    for d in docs:
+        if not groups or groups[-1]["category"].id != d.category_id:
+            groups.append({"category": d.category, "docs": []})
+        groups[-1]["docs"].append(d)
+ 
+    applicable_ids = set(case.applicable_categories.values_list("id", flat=True))
+    fee_waiver = any(c.form_code == "I-912" for c in case.applicable_categories.all())
+ 
+    return render(request, "portal/packet.html", {
+        "case": case, "active": "packet",
+        "groups": groups,
+        "forms_count": sum(1 for g in groups if g["category"].is_form),
+        "docs_count": sum(1 for g in groups if not g["category"].is_form),
+        "represented": case.package.tier.includes_representation,
+        "fee_waiver": fee_waiver,
+    })
+ 
+ 
+@login_required
+def packet_zip(request):
+    case = _client_case(request)
+    if not case or not services.packet_ready(case):
+        return redirect("portal:dashboard")
+ 
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        docs = case.documents.select_related("category").exclude(status=Document.Status.REJECTED)
+        for d in docs:
+            folder = ("Application" if d.category.is_form else "Documents")
+            safe_cat = "".join(ch if ch.isalnum() or ch in " -_" else "" for ch in d.category.name)[:60]
+            with d.file.open("rb") as fh:
+                zf.writestr(f"{folder}/{safe_cat}/{d.original_filename}", fh.read())
+        fee_waiver = case.applicable_categories.filter(form_code="I-912").exists()
+        represented = case.package.tier.includes_representation
+        if represented:
+            how = ("Your attorney will file your application for you. You don't need "
+                   "to send anything to the government yourself. Keep this copy for "
+                   "your records.\n")
+        elif fee_waiver:
+            how = ("Because you are asking for a fee waiver, you must file BY MAIL "
+                   "(not online). Here's how:\n\n"
+                   "  1. Print your completed Form N-400 from the Application folder and sign it.\n"
+                   "  2. Print and sign your Form I-912, and include the proof of income or "
+                   "benefits it asks for.\n"
+                   "  3. Print a copy of every document in the Documents folder.\n"
+                   "  4. Mail everything together to the USCIS address for your state. "
+                   "Find the current address at www.uscis.gov/n-400 (it changes, so check).\n"
+                   "  5. Keep a copy of everything you mail.\n")
+        else:
+            how = ("The easiest way to file is ONLINE. Here's how:\n\n"
+                   "  1. Go to my.uscis.gov and sign in (or create a free account).\n"
+                   "  2. Start Form N-400 and answer the questions. Use the draft in the "
+                   "Application folder as your guide — the answers should match.\n"
+                   "  3. When USCIS asks for evidence, upload the files from the Documents "
+                   "folder. Each folder name tells you what it is.\n"
+                   "  4. Pay the filing fee to USCIS and submit.\n"
+                   "  5. Write down your receipt number — you'll use it to track your case.\n\n"
+                   "Prefer paper? Print and sign your N-400, include copies of every document, "
+                   "and mail it to the USCIS address for your state (see www.uscis.gov/n-400).\n")
+        zf.writestr("HOW-TO-FILE.txt",
+                    "YOUR LEXIMMIGRATE FILING PACKET\n"
+                    "================================\n\n"
+                    "What's in this folder:\n"
+                    "  Application  - your completed application form (and any extra forms)\n"
+                    "  Documents    - the documents that support your application, "
+                    "sorted by what they prove\n\n"
+                    "HOW TO FILE\n-----------\n" + how +
+                    "\nQuestions? Log in to your LexImmigrate portal and use Get Help.\n")
+    buf.seek(0)
+    resp = HttpResponse(buf.read(), content_type="application/zip")
+    resp["Content-Disposition"] = f'attachment; filename="LexImmigrate_Filing_Packet_Case{case.pk}.zip"'
+    return resp 
  
 def _forms_ready(case, forms, toggled_ids):
     if case.package.tier.includes_representation:
@@ -443,6 +543,33 @@ def _forms_ready(case, forms, toggled_ids):
         if (c.is_required or c.id in toggled_ids) and c.id not in doc_cat_ids:
             return False
     return True
+
+@login_required
+def forms_library(request):
+    """Every official form for this application, explained in plain English,
+    each linking to its official USCIS page. Open at any point in the journey."""
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+
+    all_forms = OfficialForm.objects.filter(
+        application_type=case.application_type, is_active=True
+    ).order_by("order")
+
+    # One section per group, in the order the groups are declared on the model.
+    groups = []
+    for value, label in OfficialForm.Group.choices:
+        members = [f for f in all_forms if f.group == value]
+        if members:
+            groups.append({"key": value, "label": label, "forms": members})
+
+    return render(request, "portal/forms.html", {
+        "case": case,
+        "active": "forms",
+        "groups": groups,
+        "represented": case.package.tier.includes_representation,
+    })
+
 
 @login_required
 def appointments(request):

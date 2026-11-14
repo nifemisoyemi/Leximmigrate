@@ -244,3 +244,45 @@ class ResourceCard(models.Model):
 
     def __str__(self):
         return f"{self.step} -> {self.label}"
+
+class OfficialForm(models.Model):
+    """
+    One official government form in the portal's Forms library (e.g. N-400,
+    I-912). Kept as data so a new application type (I-90, FOIA...) gets its own
+    forms list without new code, and so a link can be fixed in the admin
+    without a deploy.
+
+    We link to the form's official USCIS page instead of hosting the PDF:
+    USCIS replaces form editions and rejects outdated ones, so the client must
+    always download the current one from the source.
+    """
+
+    class Group(models.TextChoices):
+        MAIN = "main", "The form everyone files"
+        SITUATIONAL = "situational", "Only if it applies to you"
+        PAPER = "paper", "Only if you file by mail"
+        AFTER = "after", "After you file"
+
+    application_type = models.ForeignKey(
+        ApplicationType, on_delete=models.CASCADE, related_name="official_forms"
+    )
+    group = models.CharField(max_length=20, choices=Group.choices, default=Group.SITUATIONAL)
+    order = models.PositiveIntegerField(default=0)
+    code = models.CharField(max_length=20)          # "N-400"
+    name = models.CharField(max_length=200)         # official title
+    summary = models.TextField()                    # what it is, in plain English
+    who_needs = models.TextField()                  # who needs it, in plain English
+    tip = models.TextField(blank=True)              # one practical thing to know
+    url = models.URLField()                         # official page for the form
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["application_type", "order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application_type", "code"], name="unique_form_per_application"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.code} — {self.name}"

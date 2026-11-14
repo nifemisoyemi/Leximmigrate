@@ -158,7 +158,7 @@ class Command(BaseCommand):
              "about.\n\n"
              "Go to <strong>Appointments</strong> in the menu to pick a day and time "
              "that works for you. {{ meetings_note }}",
-             [("Not sure if you should apply yet?", "https://www.uscis.gov/citizenship/should-i-consider-us-citizenship")]),
+             [("Not sure if you should apply yet?", "https://www.uscis.gov/citizenship/learn-about-citizenship/should-i-consider-us-citizenship")]),
  
             (5, "File your application",
              "Time to actually submit your application to the government.",
@@ -214,7 +214,7 @@ class Command(BaseCommand):
              "If the appointment time doesn't work for you, the notice explains "
              "how to request a new date — but try to keep the original time if "
              "you can, since rescheduling can slow down your case.",
-             []),
+             [("Preparing for your biometrics appointment", "https://www.uscis.gov/forms/filing-guidance/preparing-for-your-biometric-services-appointment")]),
  
             (8, "Prepare for your interview",
              "Study up — your English and citizenship test happen here too.",

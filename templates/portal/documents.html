@@ -26,6 +26,20 @@
     <div class="doc-fixes">Your attorney sent some documents back with notes — look for the items marked <strong>Needs revision</strong> below, replace them, and resubmit.</div>
   {% endif %}
 
+  {% if packet_ready %} 
+    <div class="doc-frozen"> 
+      <div><strong>Your checklist is complete.</strong> Your filing packet is ready — everything in one place, with filing instructions.</div> 
+      <a href="{% url 'portal:packet' %}" class="btn btn-primary btn-sm">Open filing packet</a> 
+    </div> 
+  {% endif %}
+
+  {% if can_reopen %} 
+    <form method="post" style="margin:-10px 0 22px">{% csrf_token %} 
+      <input type="hidden" name="action" value="reopen"> 
+      <button type="submit" class="btn btn-ghost btn-sm">Reopen checklist to make changes</button> 
+    </form> 
+  {% endif %}
+
   <div class="doc-progress">
     <div class="pp-label">{{ with_docs_count }} of {{ applicable_count }} applicable sections have documents</div>
     <div class="pp-track"><span style="width:{% widthratio with_docs_count applicable_count 100 %}%"></span></div>

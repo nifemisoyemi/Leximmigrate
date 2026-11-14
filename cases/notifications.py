@@ -81,3 +81,11 @@ def send_help_request_received(user, message):
         "help_received",
         {"user": user, "message": message},
     )
+
+def send_packet_ready(case):
+    _send(
+        case.client.email,
+        "Your filing packet is ready",
+        "packet_ready",
+        {"case": case, "user": case.client},
+    )

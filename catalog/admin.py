@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from .models import (
     ApplicationType, Tier, Package, WorkflowStepTemplate,
-    DocumentCategory, Questionnaire, Question, QuestionOption,
+    DocumentCategory, Questionnaire, Question, QuestionOption, OfficialForm,
 )
 
 
@@ -36,6 +36,14 @@ class WorkflowStepTemplateAdmin(admin.ModelAdmin):
 class DocumentCategoryAdmin(admin.ModelAdmin):
     list_display = ("application_type", "name", "is_required", "allows_multiple", "order")
     list_filter = ("application_type", "is_required")
+
+
+@admin.register(OfficialForm)
+class OfficialFormAdmin(admin.ModelAdmin):
+    list_display = ("application_type", "order", "code", "name", "group", "is_active")
+    list_filter = ("application_type", "group", "is_active")
+    list_editable = ("is_active",)
+    ordering = ("application_type", "order")
 
 
 # --- Questionnaire authoring: edit options inside questions, questions inside the questionnaire ---

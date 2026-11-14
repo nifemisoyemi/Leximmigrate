@@ -13,7 +13,7 @@
 
   {% for doc in entry.docs %}
     <div class="doc-row s-{{ doc.status }}">
-      <span class="doc-name">{{ doc.original_filename }}</span>
+      <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
       <span class="doc-status">{{ doc.get_status_display }}</span>
       {% if can_edit and doc.status == "uploaded" or can_edit and doc.status == "needs_revision" %}
         <form method="post">{% csrf_token %}

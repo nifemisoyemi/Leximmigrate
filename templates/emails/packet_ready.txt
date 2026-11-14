@@ -1,0 +1,10 @@
+Hi {{ user.first_name }},
+
+Your filing packet is ready. Everything you've prepared — your application
+draft and your supporting documents — is now gathered in one place in your
+portal, along with exact instructions for filing.
+
+Log in and open "Your filing packet" from your case dashboard. You can
+download everything as a single file, then follow the File step.
+
+— The LexImmigrate team
