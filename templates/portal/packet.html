@@ -10,8 +10,10 @@
 
   <div class="packet-actions">
     <a href="{% url 'portal:packet_zip' %}" class="btn btn-primary btn-lg">Download everything (ZIP)</a>
+    <a href="{% url 'portal:packet_guide' %}" class="btn btn-ghost" target="_blank" rel="noopener">Read the filing instructions (PDF)</a>
     <a href="{% url 'portal:dashboard' %}" class="btn btn-ghost">Go to the File step</a>
   </div>
+  <p class="app-sub" style="margin-top:6px">The ZIP includes a step-by-step guide called “{{ guide_filename }}”. Open that first.</p>
 
   <h2 class="portal-h2" style="margin-top:34px">How to file{% if represented %} — handled for you{% endif %}</h2>
   <div class="step-card">

@@ -30,19 +30,22 @@ STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 ACUITY_OWNER_ID = env("ACUITY_OWNER_ID", default="40327942")
-# --- Email (Postmark via django-anymail) ------------------------------------
-POSTMARK_SERVER_TOKEN = env("POSTMARK_SERVER_TOKEN", default="")
- 
-if POSTMARK_SERVER_TOKEN:
-    EMAIL_BACKEND = "anymail.backends.postmark.EmailBackend"
-    ANYMAIL = {"POSTMARK_SERVER_TOKEN": POSTMARK_SERVER_TOKEN}
+# --- Email (Resend via django-anymail) --------------------------------------
+# All outbound email (receipts, review updates, password resets) goes through
+# Resend. The API key lives in .env as RESEND_API_KEY.
+RESEND_API_KEY = env("RESEND_API_KEY", default="")
+
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+    ANYMAIL = {"RESEND_API_KEY": RESEND_API_KEY}
 else:
-    # No token configured (e.g. fresh clone before Postmark is set up) —
-    # fall back to the console backend so the app still runs; emails just
-    # print to the terminal instead of sending.
+    # No key configured (e.g. a fresh clone) — fall back to the console
+    # backend so the app still runs; emails print to the terminal instead
+    # of sending.
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
- 
-DEFAULT_FROM_EMAIL = "LexImmigrate <notifications@leximmigrate.com>"
+
+# Sent "from" the real info@ mailbox, so a client who replies reaches a person.
+DEFAULT_FROM_EMAIL = "LexImmigrate <info@leximmigrate.com>"
 
 # --- Applications --------------------------------------------------------
 INSTALLED_APPS = [
@@ -139,7 +142,7 @@ LOGIN_REDIRECT_URL = "accounts:home"
 LOGOUT_REDIRECT_URL = "/"
 
 # --- Email config --------------------------------------------------------
-DEFAULT_FROM_EMAIL = "LexImmigrate <noreply@leximmigrate.com>"
+# (DEFAULT_FROM_EMAIL is set once, in the Email block near the top.)
 FIRM_NOTIFICATION_EMAIL = "leads@leximmigrate.test"
 
 # --- Production hardening (active only when DEBUG=False) -------------------

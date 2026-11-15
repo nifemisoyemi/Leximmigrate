@@ -20,6 +20,7 @@ from cases.models import Case, CaseStep, Document, Lead
 from cases.monday import REASON_PACKAGE_QUESTION, push_lead
 from cases.notifications import send_packet_ready
 from catalog.models import DocumentCategory, OfficialForm, Question, WorkflowStepTemplate
+from . import packet_guide
 
 SECTIONS = {
     
@@ -473,6 +474,7 @@ def packet(request):
     return render(request, "portal/packet.html", {
         "case": case, "active": "packet",
         "groups": groups,
+        "guide_filename": packet_guide.GUIDE_FILENAME,
         "forms_count": sum(1 for g in groups if g["category"].is_form),
         "docs_count": sum(1 for g in groups if not g["category"].is_form),
         "represented": case.package.tier.includes_representation,
@@ -482,59 +484,38 @@ def packet(request):
  
 @login_required
 def packet_zip(request):
+    """The whole filing packet as one ZIP: the how-to-file guide (PDF) on top,
+    then the Application and Documents folders."""
     case = _client_case(request)
     if not case or not services.packet_ready(case):
         return redirect("portal:dashboard")
- 
+
+    entries = packet_guide.packet_entries(case)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        docs = case.documents.select_related("category").exclude(status=Document.Status.REJECTED)
-        for d in docs:
-            folder = ("Application" if d.category.is_form else "Documents")
-            safe_cat = "".join(ch if ch.isalnum() or ch in " -_" else "" for ch in d.category.name)[:60]
-            with d.file.open("rb") as fh:
-                zf.writestr(f"{folder}/{safe_cat}/{d.original_filename}", fh.read())
-        fee_waiver = case.applicable_categories.filter(form_code="I-912").exists()
-        represented = case.package.tier.includes_representation
-        if represented:
-            how = ("Your attorney will file your application for you. You don't need "
-                   "to send anything to the government yourself. Keep this copy for "
-                   "your records.\n")
-        elif fee_waiver:
-            how = ("Because you are asking for a fee waiver, you must file BY MAIL "
-                   "(not online). Here's how:\n\n"
-                   "  1. Print your completed Form N-400 from the Application folder and sign it.\n"
-                   "  2. Print and sign your Form I-912, and include the proof of income or "
-                   "benefits it asks for.\n"
-                   "  3. Print a copy of every document in the Documents folder.\n"
-                   "  4. Mail everything together to the USCIS address for your state. "
-                   "Find the current address at www.uscis.gov/n-400 (it changes, so check).\n"
-                   "  5. Keep a copy of everything you mail.\n")
-        else:
-            how = ("The easiest way to file is ONLINE. Here's how:\n\n"
-                   "  1. Go to my.uscis.gov and sign in (or create a free account).\n"
-                   "  2. Start Form N-400 and answer the questions. Use the draft in the "
-                   "Application folder as your guide — the answers should match.\n"
-                   "  3. When USCIS asks for evidence, upload the files from the Documents "
-                   "folder. Each folder name tells you what it is.\n"
-                   "  4. Pay the filing fee to USCIS and submit.\n"
-                   "  5. Write down your receipt number — you'll use it to track your case.\n\n"
-                   "Prefer paper? Print and sign your N-400, include copies of every document, "
-                   "and mail it to the USCIS address for your state (see www.uscis.gov/n-400).\n")
-        zf.writestr("HOW-TO-FILE.txt",
-                    "YOUR LEXIMMIGRATE FILING PACKET\n"
-                    "================================\n\n"
-                    "What's in this folder:\n"
-                    "  Application  - your completed application form (and any extra forms)\n"
-                    "  Documents    - the documents that support your application, "
-                    "sorted by what they prove\n\n"
-                    "HOW TO FILE\n-----------\n" + how +
-                    "\nQuestions? Log in to your LexImmigrate portal and use Get Help.\n")
+        zf.writestr(packet_guide.GUIDE_FILENAME, packet_guide.build_guide_pdf(case, entries))
+        for entry in entries:
+            with entry["document"].file.open("rb") as fh:
+                zf.writestr(entry["path"], fh.read())
     buf.seek(0)
     resp = HttpResponse(buf.read(), content_type="application/zip")
     resp["Content-Disposition"] = f'attachment; filename="LexImmigrate_Filing_Packet_Case{case.pk}.zip"'
-    return resp 
- 
+    return resp
+
+
+@login_required
+def packet_guide_pdf(request):
+    """Just the how-to-file guide, for clients who want to read or print it
+    without downloading the whole packet."""
+    case = _client_case(request)
+    if not case or not services.packet_ready(case):
+        return redirect("portal:dashboard")
+
+    resp = HttpResponse(packet_guide.build_guide_pdf(case), content_type="application/pdf")
+    resp["Content-Disposition"] = 'inline; filename="LexImmigrate - How to file.pdf"'
+    return resp
+
+
 def _forms_ready(case, forms, toggled_ids):
     if case.package.tier.includes_representation:
         return True

@@ -13,6 +13,7 @@ urlpatterns = [
     path("documents/", views.documents, name="documents"),
     path("packet/", views.packet, name="packet"),
     path("packet/download/", views.packet_zip, name="packet_zip"),
+    path("packet/guide/", views.packet_guide_pdf, name="packet_guide"),
     path("appointments/", views.appointments, name="appointments"),
     path("resources/", views.resources, name="resources"),
     path("help/", views.help_center, name="help"),

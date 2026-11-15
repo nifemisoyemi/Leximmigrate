@@ -9,7 +9,8 @@ requests>=2.32            # Monday.com lead sync (cases/monday.py)
 stripe>=12                # payments — Stage 3 of checkout flow
 gunicorn>=23              # production WSGI server
 whitenoise>=6             # serves static files in production
-django-anymail>=12        # Postmark transactional email
+django-anymail>=12        # sends email through Resend
+reportlab>=4              # builds the how-to-file PDF in the filing packet
 
 # --- Added later, per feature (leave commented until we get there) ---
 # django-two-factor-auth   # TOTP 2FA (deferred)
