@@ -1,9 +1,9 @@
 from django.conf import settings
 from django.core.mail import send_mail
 from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 
-from catalog.models import Package, Question, QuestionOption, Questionnaire, Tier
+from catalog.models import ApplicationType, Package, Question, QuestionOption, Questionnaire, Tier
 from cases.models import Lead
 
 from .forms import ContactForm
@@ -14,17 +14,40 @@ SESSION_KEY = "quiz"
 LEAD_KEY = "quiz_lead"
 
 
-def _active_questionnaire():
+# The application a quiz belongs to when the session doesn't say (sessions
+# started before there was more than one application).
+DEFAULT_APP_CODE = "N-400"
+
+
+def _app_code(state):
+    return (state or {}).get("app") or DEFAULT_APP_CODE
+
+
+def _application(state):
+    return ApplicationType.objects.filter(code=_app_code(state)).first()
+
+
+def _active_questionnaire(app_code=DEFAULT_APP_CODE):
     return (
         Questionnaire.objects
-        .filter(application_type__code="N-400", is_active=True)
+        .filter(application_type__code=app_code, is_active=True)
         .order_by("-version")
         .first()
     )
 
 
-def _fresh_state():
+def available_applications():
+    """Applications a visitor can start: active, with a URL slug and an active
+    set of eligibility questions."""
+    return [
+        app for app in ApplicationType.objects.filter(is_active=True).exclude(slug="")
+        if app.questionnaires.filter(is_active=True).exists()
+    ]
+
+
+def _fresh_state(app_code=DEFAULT_APP_CODE):
     return {
+        "app": app_code,      # which application this quiz is for (its code)
         "answers": {},        # {question_id: value}
         "flag_score": 0,      # sum of flag_strength for flagged answers
         "base_level": None,   # tier level from the preference question
@@ -34,13 +57,37 @@ def _fresh_state():
         "history": [],
     }
 
-def start(request):
+def _has_result(request):
     lead_id = request.session.get(LEAD_KEY)
-    has_result = bool(lead_id) and Lead.objects.filter(id=lead_id, likely_eligible=True).exists()
-    return render(request, "quiz/intro.html", {"has_result": has_result})
+    return bool(lead_id) and Lead.objects.filter(id=lead_id, likely_eligible=True).exists()
 
-def begin(request):
-    """Reset state and jump to the first question."""
+
+def start(request):
+    """“Start here”: the visitor picks what they need help with."""
+    return render(request, "quiz/choose.html", {
+        "applications": available_applications(),
+        "has_result": _has_result(request),
+    })
+
+
+def intro(request, slug):
+    """What to expect before the eligibility questions for one application."""
+    app = get_object_or_404(ApplicationType, slug=slug, is_active=True)
+    return render(request, "quiz/intro.html", {
+        "app": app,
+        "has_result": _has_result(request),
+    })
+
+
+def begin(request, slug=None):
+    """Reset state and jump to the first question. Without a slug (the older
+    link), this starts the default application."""
+    if slug:
+        app = get_object_or_404(ApplicationType, slug=slug, is_active=True)
+        app_code = app.code
+    else:
+        app_code = DEFAULT_APP_CODE
+
     # Reset the funnel FIRST — retaking invalidates everything downstream,
     # unconditionally, even if the questionnaire is temporarily unavailable.
     request.session.pop(LEAD_KEY, None)
@@ -48,13 +95,13 @@ def begin(request):
     request.session.pop("checkout", None)
     request.session.pop("checkout_help_sent", None)
 
-    questionnaire = _active_questionnaire()
+    questionnaire = _active_questionnaire(app_code)
     if not questionnaire:
         request.session.pop(SESSION_KEY, None)   # no stale quiz state either
-        return HttpResponse("The eligibility check isn't available yet. (Run seed_questionnaire.)")
+        return HttpResponse("The eligibility check isn't available yet. (Run the seed commands.)")
 
     first = questionnaire.questions.first()
-    state = _fresh_state()
+    state = _fresh_state(app_code)
     state["current_id"] = first.id if first else None
     request.session[SESSION_KEY] = state
 
@@ -88,8 +135,9 @@ def question(request):
 
     return render(request, "quiz/question.html", {
         "question": current,
-        "progress": _progress(current),
+        "progress": _progress(current, state),
         "has_back": bool(state.get("history")),
+        "app": _application(state),
     })
 
 
@@ -150,15 +198,31 @@ def _next_in_order(current):
     )
 
 
-def _progress(current):
-    """Path-aware:count questions actually shown, not raw table order."""
-    total_visible = 10 # 3 shared + 3 in one path + 4 converged
-    ORDER_TO_STEP = {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 4, 8: 5, 9: 6, 10: 7, 11: 8, 13: 9, 14: 10}
-    step = ORDER_TO_STEP.get(current.order, current.order)
+# Questionnaires that branch (one chain of questions is skipped per path) need
+# a hand-written map from question order to "question N of M". Keyed by
+# application code. Everything else is counted automatically.
+BRANCHING_PROGRESS = {
+    "N-400": {
+        "total": 10,   # 3 shared + 3 in one path + 4 converged
+        "steps": {1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 4, 8: 5, 9: 6, 10: 7, 11: 8, 13: 9, 14: 10},
+    },
+}
+
+
+def _progress(current, state=None):
+    """“Question N of M”, counting the questions a visitor actually sees."""
+    branching = BRANCHING_PROGRESS.get(_app_code(state))
+    if branching:
+        total = branching["total"]
+        step = branching["steps"].get(current.order, current.order)
+    else:
+        questions = Question.objects.filter(questionnaire=current.questionnaire)
+        total = questions.count()
+        step = questions.filter(order__lte=current.order).count()
     return {
         "current": step,
-        "total": total_visible,
-        "pct": int(step / total_visible * 100),
+        "total": total,
+        "pct": int(step / total * 100) if total else 0,
     }
 
 
@@ -212,12 +276,19 @@ def _recommended_package(state):
     else:
         escalation = Tier.Level.DIY
     final_level = max(base, escalation)
-    return (
+    # Not every application sells every tier (I-90 has no Enhanced). Recommend
+    # the first package at or above the level we landed on; if there is none
+    # that high, the highest one this application has.
+    packages = list(
         Package.objects
-        .filter(application_type__code="N-400", tier__level=final_level, is_active=True)
+        .filter(application_type__code=_app_code(state), is_active=True)
         .select_related("tier")
-        .first()
+        .order_by("tier__level")
     )
+    for package in packages:
+        if package.tier.level >= final_level:
+            return package
+    return packages[-1] if packages else None
 
 
 def _create_lead(cleaned, state):
@@ -226,7 +297,7 @@ def _create_lead(cleaned, state):
         last_name=cleaned["last_name"],
         email=cleaned["email"],
         phone=cleaned.get("phone", ""),
-        questionnaire=_active_questionnaire(),
+        questionnaire=_active_questionnaire(_app_code(state)),
         answers=state.get("answers", {}),
         likely_eligible=not state.get("disqualified", False),
         recommended_package=_recommended_package(state),
@@ -241,11 +312,14 @@ def _notify_firm(lead):
         return
     verdict = "Likely eligible" if lead.likely_eligible else "Not eligible yet"
     rec = lead.recommended_package.tier.name if lead.recommended_package else "—"
+    application = (lead.questionnaire.application_type.display_name
+                   if lead.questionnaire else "—")
     send_mail(
         subject=f"New LexImmigrate lead: {lead.first_name} {lead.last_name}",
         message=(
             f"{lead.first_name} {lead.last_name}\n"
             f"{lead.email} · {lead.phone}\n\n"
+            f"Application: {application}\n"
             f"Result: {verdict}\n"
             f"Recommended package: {rec}\n"
         ),
@@ -270,6 +344,7 @@ def followup(request):
             "disqualified": True,
             "stop_reason": state.get("stop_reason", ""),
             "followup_form": form,   # re-render with errors
+            "app": _application(state),
         })
 
     lead = _create_lead(form.cleaned_data, state)
@@ -302,4 +377,5 @@ def result(request):
         "stop_reason": state.get("stop_reason", ""),
         "followup_form": ContactForm(),
         "followup_done": request.session.get(SESSION_KEY + "_followup_done", False),
+        "app": _application(state),
     })

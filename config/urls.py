@@ -31,6 +31,8 @@ urlpatterns = [
     path("account/", include("accounts.urls")),
     path("account/", include("django.contrib.auth.urls")),
     path("", catalog_views.home, name="home"),
+    path("applications/", catalog_views.applications, name="applications"),
+    path("applications/<slug:slug>/", catalog_views.application_detail, name="application_detail"),
     path("privacy/", TemplateView.as_view(template_name="legal/privacy.html"), name="legal_privacy"),
     path("terms/", TemplateView.as_view(template_name="legal/terms.html"), name="legal_terms"),
     path("attorney-client-notice/", TemplateView.as_view(template_name="legal/attorney_client_notice.html"), name="legal_notice"),

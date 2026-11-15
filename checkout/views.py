@@ -40,14 +40,14 @@ def _eligible_lead(request):
     if lead_id:
         lead = (
             Lead.objects
-            .select_related("recommended_package__tier")
+            .select_related("recommended_package__tier", "questionnaire__application_type")
             .filter(id=lead_id, likely_eligible=True)
             .first()
         )
     if lead is None and request.user.is_authenticated:
         lead = (
             Lead.objects
-            .select_related("recommended_package__tier")
+            .select_related("recommended_package__tier", "questionnaire__application_type")
             .filter(converted_user=request.user, likely_eligible=True)
             .order_by("-created_at")
             .first()
@@ -57,6 +57,14 @@ def _eligible_lead(request):
     return lead
 
 
+def _lead_application_code(lead):
+    """The application a lead took the eligibility quiz for. Packages offered
+    at checkout must belong to this application."""
+    if lead.questionnaire_id:
+        return lead.questionnaire.application_type.code
+    return "N-400"       # leads from before there was more than one application
+
+
 # --- package selection -------------------------------------------------------
 
 def packages(request):
@@ -64,14 +72,15 @@ def packages(request):
     if not lead:
         return redirect("quiz:start")
 
-    package_list = (
+    package_list = list(
         Package.objects
-        .filter(application_type__code="N-400", is_active=True)
-        .select_related("tier")
+        .filter(application_type__code=_lead_application_code(lead), is_active=True)
+        .select_related("tier", "application_type")
         .order_by("tier__level")
     )
     return render(request, "checkout/packages.html", {
         "lead": lead,
+        "application": lead.questionnaire.application_type if lead.questionnaire_id else None,
         "packages": package_list,
         "recommended_id": lead.recommended_package_id,
         "help_sent": request.session.get(HELP_SENT_KEY, False),
@@ -85,7 +94,7 @@ def confirm(request, package_id):
 
     package = get_object_or_404(
         Package.objects.select_related("tier"),
-        id=package_id, application_type__code="N-400", is_active=True,
+        id=package_id, application_type__code=_lead_application_code(lead), is_active=True,
     )
 
     if request.method == "POST":

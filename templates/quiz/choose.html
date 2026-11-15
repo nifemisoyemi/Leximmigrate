@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Start here — LexImmigrate{% endblock %}
+
+{% block content %}
+<section>
+  <div class="wrap choose-wrap">
+    <span class="eyebrow">Start here</span>
+    <h2>What do you need help with?</h2>
+    <p class="choose-lead">Pick one. We'll ask a few quick questions to see where you stand. It's free, and you don't need an account.</p>
+
+    {% if has_result %}
+      <div class="step-note" style="margin:0 0 22px">
+        You've already answered the questions. <a href="{% url 'checkout:packages' %}"><strong>Pick up where you left off</strong></a>, or choose below to start over.
+      </div>
+    {% endif %}
+
+    <div class="choose-grid">
+      {% for app in applications %}
+        <a class="choose-card" href="{% url 'quiz:intro' app.slug %}">
+          <span class="choose-form">Form {{ app.main_form_code|default:app.code }}</span>
+          <h3>{{ app.headline|default:app.display_name }}</h3>
+          <p>{{ app.summary }}</p>
+          <span class="choose-go">Start <span aria-hidden="true">→</span></span>
+        </a>
+      {% empty %}
+        <p>Applications are being set up. Please check back soon.</p>
+      {% endfor %}
+    </div>
+
+    <p class="choose-foot">
+      Not sure which one fits? <a href="{% url 'applications' %}">Compare what each one involves</a>.
+      {% if not user.is_authenticated %}Already have an account? <a href="{% url 'login' %}">Log in</a>.{% endif %}
+    </p>
+  </div>
+</section>
+{% endblock %}

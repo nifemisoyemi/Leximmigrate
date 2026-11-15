@@ -17,11 +17,37 @@ class ApplicationType(models.Model):
     is_active = models.BooleanField(default=True)
     order = models.PositiveIntegerField(default=0)
 
+    # --- How this application is presented to the public ------------------
+    # All plain-English text a visitor sees about this application lives here
+    # as data, so adding an application never means editing a template.
+    slug = models.SlugField(max_length=50, blank=True, default="")   # URL piece: "citizenship"
+    public_name = models.CharField(max_length=120, blank=True)       # "U.S. Citizenship"
+    headline = models.CharField(max_length=120, blank=True)          # "Become a U.S. citizen"
+    summary = models.TextField(blank=True)                           # 1-2 sentences for cards
+    who_for = models.TextField(blank=True, help_text="One bullet per line.")
+    journey_label = models.CharField(max_length=80, blank=True)      # "citizenship journey"
+    main_form_code = models.CharField(max_length=20, blank=True)     # "N-400"
+    main_form_name = models.CharField(max_length=200, blank=True)    # "Application for Naturalization"
+    not_eligible_heading = models.CharField(
+        max_length=120, blank=True, default="You're not quite eligible yet")
+    result_tip = models.TextField(
+        blank=True, help_text="Optional note shown on the quiz result page.")
+    # Whether the portal shows the Study Resources page (test preparation).
+    has_study_resources = models.BooleanField(default=False)
+
     class Meta:
         ordering = ["order", "name"]
 
     def __str__(self):
         return f"{self.code} — {self.name}"
+
+    @property
+    def display_name(self):
+        return self.public_name or self.name
+
+    @property
+    def who_for_list(self):
+        return [line.strip() for line in self.who_for.splitlines() if line.strip()]
 
 
 class Tier(models.Model):
@@ -76,6 +102,11 @@ class Package(models.Model):
     installments_count = models.PositiveIntegerField(null=True, blank=True)
     installment_amount_cents = models.PositiveIntegerField(null=True, blank=True)
 
+    # Optional wording for THIS application's package card. Left blank, the
+    # card falls back to the tier's tagline and the tier-based bullet list.
+    tagline = models.CharField(max_length=255, blank=True)
+    features = models.TextField(blank=True, help_text="One bullet per line.")
+
 
     class Meta:
         constraints = [
@@ -86,6 +117,14 @@ class Package(models.Model):
     @property
     def price_display(self):
         return f"${self.price_cents / 100:,.0f}"
+
+    @property
+    def display_tagline(self):
+        return self.tagline or self.tier.tagline
+
+    @property
+    def feature_list(self):
+        return [line.strip() for line in self.features.splitlines() if line.strip()]
 
     def __str__(self):
         return f"{self.application_type.code} — {self.tier.name}"

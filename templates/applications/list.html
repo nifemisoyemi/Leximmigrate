@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Applications — LexImmigrate{% endblock %}
+
+{% block content %}
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Applications</span>
+      <h2>What we can help you with.</h2>
+      <p>Choose an application to see who it is for, how it works step by step, and what each package costs.</p>
+    </div>
+
+    <div class="app-list">
+      {% for app in applications %}
+        <article class="app-list-card">
+          <span class="choose-form">Form {{ app.main_form_code|default:app.code }}</span>
+          <h3>{{ app.display_name }}</h3>
+          <p>{{ app.summary }}</p>
+          {% if app.who_for_list %}
+            <p class="app-list-label">This is for you if:</p>
+            <ul class="intro-list">
+              {% for line in app.who_for_list %}<li>{{ line }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+          <div class="app-list-actions">
+            <a href="{% url 'application_detail' app.slug %}" class="btn btn-ghost">How it works &amp; packages</a>
+            <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary">Start here</a>
+          </div>
+        </article>
+      {% endfor %}
+      <article class="app-list-card soon">
+        <span class="choose-form">Coming soon</span>
+        <h3>More applications</h3>
+        <p>More immigration applications will be added as the platform grows.</p>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -6,7 +6,7 @@
   <div class="result-card">
   {% if disqualified %}
     <div class="quiz-step">Eligibility check</div>
-    <h1>You're not quite eligible yet</h1>
+    <h1>{{ app.not_eligible_heading|default:"You're not quite eligible yet" }}</h1>
     <p>{{ stop_reason }}</p>
     {% if followup_done %}
       <p style="margin-top:18px"><strong>Got it — your information has been sent to our team. Someone will follow up within 1-3 business days.</strong></p>
@@ -30,9 +30,10 @@
     <p>Based on your answers, here's the package we recommend:</p>
     {% if lead.recommended_package %}
       <div class="rec-tier">{{ lead.recommended_package.tier.name }}</div>
-      {% if lead.recommended_package.tier.tagline %}<p>{{ lead.recommended_package.tier.tagline }}</p>{% endif %}
+      {% if lead.recommended_package.display_tagline %}<p>{{ lead.recommended_package.display_tagline }}</p>{% endif %}
     {% endif %}
-    <p style="margin-top:10px;font-size:.9rem">This is an estimate, not legal advice — a licensed attorney confirms your eligibility before you file.</p>
+    <p style="margin-top:10px;font-size:.9rem">This is an estimate, not legal advice.{% if app.code == "N-400" %} A licensed attorney confirms your eligibility before you file.{% endif %}</p>
+    {% if app.result_tip %}<p class="result-tip">{{ app.result_tip }}</p>{% endif %}
     
     <a href="{% url 'checkout:packages' %}" class="btn btn-primary btn-lg" style="margin-top:14px">Continue to your package</a>
   {% endif %}

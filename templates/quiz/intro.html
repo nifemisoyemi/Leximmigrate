@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}See if you qualify — LexImmigrate{% endblock %}
+{% block title %}{{ app.headline|default:app.display_name }} — LexImmigrate{% endblock %}
 
 {% block content %}
 <section>
   <div class="wrap auth-wrap" style="max-width:640px">
-    <span class="eyebrow">Free eligibility check</span>
+    <div><a href="{% url 'quiz:start' %}" class="portal-back">← Choose something else</a></div>
+    <span class="eyebrow">{{ app.display_name }} · free eligibility check</span>
     <h2>Find out where you stand — in about two minutes.</h2>
+    {% if app.summary %}<p class="auth-lead" style="margin-top:10px">{{ app.summary }}</p>{% endif %}
     <div class="auth-card" style="margin-top:18px">
       <ul class="intro-list">
         <li>See how much attorney help you want — from doing it yourself to full representation</li>
@@ -18,7 +20,7 @@
           You've already checked your eligibility — <a href="{% url 'checkout:packages' %}">pick up where you left off</a>, or start over below.
         </div>
       {% endif %}
-      <a href="{% url 'quiz:begin' %}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">Start the eligibility check</a>
+      <a href="{% url 'quiz:begin_app' app.slug %}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">Start the eligibility check</a>
       {% if user.is_authenticated %}
         <p class="auth-alt">Don't need to retake the quiz? <a href="{% url 'accounts:home' %}">Back to my packages</a></p>
       {% else %}

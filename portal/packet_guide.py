@@ -111,8 +111,92 @@ def filing_mode(case):
     return MODE_ONLINE
 
 
+# --- What differs between applications ---------------------------------------
+# The steps below are written once, with {placeholders}. Each application
+# supplies its own values here. An application with no profile still gets a
+# sensible guide, built from its main form code (see _profile).
+
+N400_PROFILE = {
+    "form": "N-400",
+    "form_name": "Application for Naturalization",
+    "page": "uscis.gov/n-400",
+    "title": "How to file your citizenship application",
+    "match": "are exactly the same as on your Green Card",
+    "match_check": "My name, date of birth, and A-Number match my Green Card exactly.",
+    "must_mail": "You <b>must</b> file by mail if you are asking USCIS for a fee waiver or "
+                 "a reduced fee. Otherwise, mail is simply your choice.",
+    "after_filing": [
+        ("You get a receipt number.",
+         "Use it to check your case any time at <b>egov.uscis.gov</b>."),
+        ("You may get a fingerprint appointment.",
+         "USCIS calls this a biometrics appointment. If they schedule one, bring the "
+         "appointment notice and your Green Card."),
+        ("You get an interview notice.",
+         "Bring the notice, your Green Card, your passport, and the <b>original</b> of "
+         "every document you sent a copy of."),
+        ("If you move, tell USCIS right away.",
+         "Notices are mailed to the address USCIS has for you. Change your address at "
+         "<b>uscis.gov/addresschange</b>."),
+    ],
+}
+
+I90_PROFILE = {
+    "form": "I-90",
+    "form_name": "Application to Replace Permanent Resident Card",
+    "page": "uscis.gov/i-90",
+    "title": "How to file your green card application",
+    "match": "match your current Green Card, unless you are asking USCIS to change them",
+    "match_check": "My name, date of birth, and A-Number match my current Green Card "
+                   "(unless I am asking to change them).",
+    "must_mail": "You <b>must</b> file by mail if you are asking USCIS for a fee waiver. "
+                 "Otherwise, mail is simply your choice.",
+    "after_filing": [
+        ("You get a receipt notice.",
+         "It has your receipt number on it. Use the number to check your case any time "
+         "at <b>egov.uscis.gov</b>. If you are renewing an expiring or expired card, "
+         "carry this notice together with your old card. Together they are proof of "
+         "your status while you wait."),
+        ("You may get a fingerprint appointment.",
+         "USCIS calls this a biometrics appointment. If they schedule one, bring the "
+         "appointment notice and a photo ID."),
+        ("Your new card arrives by mail.",
+         "When it comes, check that every detail on it is correct."),
+        ("If you move, tell USCIS right away.",
+         "Your new card is mailed to the address USCIS has for you. Change your "
+         "address at <b>uscis.gov/addresschange</b>."),
+    ],
+}
+
+PROFILES = {"N-400": N400_PROFILE, "I-90": I90_PROFILE}
+
+
+def _profile(case):
+    app = case.application_type
+    if app.code in PROFILES:
+        return PROFILES[app.code]
+    form = app.main_form_code or app.code
+    generic = dict(N400_PROFILE)
+    generic.update({
+        "form": form,
+        "form_name": app.main_form_name or app.name,
+        "page": "uscis.gov/" + form.lower(),
+        "title": "How to file your application",
+        "must_mail": "You <b>must</b> file by mail if you are asking USCIS for a fee "
+                     "waiver. Otherwise, mail is simply your choice.",
+        "after_filing": [N400_PROFILE["after_filing"][0], N400_PROFILE["after_filing"][3]],
+    })
+    return generic
+
+
+def _fill(steps, profile):
+    """Put an application's form name, code and USCIS page into the steps."""
+    values = {key: profile[key] for key in ("form", "form_name", "page", "match")}
+    return [(title.format(**values), text.format(**values)) for title, text in steps]
+
+
 # --- The instructions, in plain English -------------------------------------
 # Each step is (short title, explanation). Keep one action per step.
+# {form}, {form_name}, {page} and {match} are filled in per application.
 
 UNZIP_STEP = (
     "Open your packet",
@@ -127,11 +211,11 @@ ONLINE_STEPS = [
     ("Sign in to your USCIS account",
      "Go to <b>my.uscis.gov</b>. Sign in, or create a free account if you do not have "
      "one. Use an email address you check often, because USCIS will send updates there."),
-    ("Start Form N-400 online",
+    ("Start Form {form} online",
      "In your USCIS account, choose the option to file a form online and pick "
-     "<b>Form N-400, Application for Naturalization</b>."),
+     "<b>Form {form}, {form_name}</b>."),
     ("Type in your answers, using your draft as the answer key",
-     "Open the N-400 draft in your <b>%s</b> folder and keep it next to you. The online "
+     "Open the {form} draft in your <b>%s</b> folder and keep it next to you. The online "
      "form asks the same questions. Copy your answers over so they match your draft. "
      "You can save and come back later. You do not have to finish in one sitting."
      % APPLICATION_FOLDER),
@@ -140,12 +224,11 @@ ONLINE_STEPS = [
      "folder inside it is named for what the document proves, so you can match it to "
      "what USCIS is asking for." % DOCUMENTS_FOLDER),
     ("Read everything one more time",
-     "Before you submit, check that your name, date of birth, and A-Number are exactly "
-     "the same as on your Green Card. Small typos cause delays."),
+     "Before you submit, check that your name, date of birth, and A-Number {match}. Small typos cause delays."),
     ("Sign, pay USCIS, and submit",
      "Type your name to sign, then pay the filing fee to USCIS with a card or bank "
      "account. This fee goes to the government. It is separate from your LexImmigrate "
-     "package. You can check the current fee at <b>uscis.gov/n-400</b>."),
+     "package. You can check the current fee at <b>{page}</b>."),
     ("Save your receipt number",
      "After you submit, USCIS gives you a receipt number: 3 letters followed by 10 "
      "numbers. Write it down and keep it safe. You will use it to check on your case."),
@@ -158,8 +241,8 @@ ONLINE_STEPS = [
 def _mail_steps(fee_waiver):
     steps = [
         UNZIP_STEP,
-        ("Print your N-400 and sign it",
-         "Print every page of the N-400 in your <b>%s</b> folder. Sign and date it in "
+        ("Print your {form} and sign it",
+         "Print every page of the {form} in your <b>%s</b> folder. Sign and date it in "
          "black ink where the form asks for your signature. USCIS sends back forms "
          "that are not signed." % APPLICATION_FOLDER),
     ]
@@ -168,14 +251,14 @@ def _mail_steps(fee_waiver):
             "Print and sign your fee waiver request (Form I-912)",
             "Print Form I-912, sign it, and add the proof it asks for, such as proof of "
             "your income or of the public benefits you receive. The fee waiver must be "
-            "mailed together with your N-400. It cannot be sent later."))
+            "mailed together with your {form}. It cannot be sent later."))
     else:
         steps.append((
             "Fill out a payment form",
             "USCIS takes payment by card or by bank account. To pay by card, fill out "
             "<b>Form G-1450</b>. To pay from a U.S. bank account, fill out "
             "<b>Form G-1650</b>. You only need one of them. Both are on the Forms page "
-            "of your portal. You can check the current fee at <b>uscis.gov/n-400</b>."))
+            "of your portal. You can check the current fee at <b>{page}</b>."))
     steps += [
         ("Print a copy of every document",
          "Print each file in your <b>%s</b> folder. Send copies, not your original "
@@ -188,18 +271,18 @@ def _mail_steps(fee_waiver):
          "USCIS will text or email you when they receive your envelope."),
         ("Put everything in this order",
          ("Top of the stack: Form G-1145, if you are using it. Next: your signed Form "
-          "I-912 and its proof. Next: your signed N-400. Last: your document copies, "
+          "I-912 and its proof. Next: your signed {form}. Last: your document copies, "
           "in the same order as your <b>%s</b> folder." % DOCUMENTS_FOLDER)
          if fee_waiver else
          ("Top of the stack: Form G-1145, if you are using it. Next: your payment form "
-          "(G-1450 or G-1650). Next: your signed N-400. Last: your document copies, in "
+          "(G-1450 or G-1650). Next: your signed {form}. Last: your document copies, in "
           "the same order as your <b>%s</b> folder." % DOCUMENTS_FOLDER)),
         ("Make a copy of the whole stack for yourself",
          "Before you seal the envelope, copy or photograph every page. Keep it somewhere "
-         "safe. You will want it at your interview."),
+         "safe, in case USCIS asks about anything you sent."),
         ("Find the right mailing address",
-         "Go to <b>uscis.gov/n-400</b> and open the section called <b>Where to File</b>. "
-         "The address depends on the state you live in and on whether you use the post "
+         "Go to <b>{page}</b> and open the section called <b>Where to File</b>. "
+         "The address can depend on where you live and on whether you use the post "
          "office (USPS) or a courier such as FedEx or UPS. Addresses change, so check "
          "on the day you mail it."),
         ("Mail it with tracking",
@@ -213,20 +296,6 @@ def _mail_steps(fee_waiver):
     ]
     return steps
 
-
-AFTER_FILING = [
-    ("You get a receipt number.",
-     "Use it to check your case any time at <b>egov.uscis.gov</b>."),
-    ("You may get a fingerprint appointment.",
-     "USCIS calls this a biometrics appointment. If they schedule one, bring the "
-     "appointment notice and your Green Card."),
-    ("You get an interview notice.",
-     "Bring the notice, your Green Card, your passport, and the <b>original</b> of "
-     "every document you sent a copy of."),
-    ("If you move, tell USCIS right away.",
-     "Notices are mailed to the address USCIS has for you. Change your address at "
-     "<b>uscis.gov/addresschange</b>."),
-]
 
 COMMON_MISTAKES = [
     "Forgetting to sign the form. USCIS sends unsigned forms back.",
@@ -358,6 +427,8 @@ def build_guide_pdf(case, entries=None):
     """Return the filing guide for this case as PDF bytes."""
     entries = packet_entries(case) if entries is None else entries
     mode = filing_mode(case)
+    profile = _profile(case)
+    form = profile["form"]
     client = case.client
     client_name = (client.get_full_name() or client.email or "").strip()
     today = timezone.localdate().strftime("%B %d, %Y").replace(" 0", " ")
@@ -365,7 +436,7 @@ def build_guide_pdf(case, entries=None):
     story = []
     story.append(Paragraph(
         "Your filing packet" if mode == MODE_ATTORNEY
-        else "How to file your citizenship application", TITLE))
+        else profile["title"], TITLE))
     story.append(Paragraph(
         "Prepared for %s on %s" % (escape(client_name), today) if client_name
         else "Prepared on %s" % today, SUBTITLE))
@@ -385,10 +456,10 @@ def build_guide_pdf(case, entries=None):
     else:
         story.append(_callout(
             "<b>The short version:</b> most people file <b>online</b>. You will sign in "
-            "to a free USCIS account, type in the answers from your N-400 draft, upload "
+            "to a free USCIS account, type in the answers from your %s draft, upload "
             "your documents, and pay the government's filing fee. The steps below walk "
             "you through it. If you would rather file by mail, those steps are in this "
-            "guide too.", HONEY_SOFT, HONEY_DEEP))
+            "guide too." % form, HONEY_SOFT, HONEY_DEEP))
 
     # 2. What is in the packet
     story.append(Paragraph("What is in your packet", H2))
@@ -408,25 +479,23 @@ def build_guide_pdf(case, entries=None):
         story.append(Paragraph("What happens next", H2))
     elif mode == MODE_MAIL:
         story.append(Paragraph("How to file by mail", H2))
-        story += _steps(_mail_steps(fee_waiver=True))
+        story += _steps(_fill(_mail_steps(fee_waiver=True), profile))
     else:
         story.append(Paragraph("How to file online", H2))
-        story += _steps(ONLINE_STEPS)
+        story += _steps(_fill(ONLINE_STEPS, profile))
         story.append(Paragraph("If you file by mail instead", H2))
-        story.append(_callout(
-            "You <b>must</b> file by mail if you are asking USCIS for a fee waiver or a "
-            "reduced fee. Otherwise, mail is simply your choice.", SKY))
+        story.append(_callout(profile["must_mail"], SKY))
         story.append(Spacer(1, 10))
-        story += _steps(_mail_steps(fee_waiver=False))
+        story += _steps(_fill(_mail_steps(fee_waiver=False), profile))
 
     # 4. Final check (people who file themselves)
     if mode != MODE_ATTORNEY:
         story.append(Paragraph("Before you submit: a final check", H2))
         checks = [
-            "My name, date of birth, and A-Number match my Green Card exactly.",
-            "I answered every question on the N-400.",
-            "I signed the N-400." if mode == MODE_MAIL else
-            "I signed the N-400 (typed my name online, or signed in ink on paper).",
+            profile["match_check"],
+            "I answered every question on the %s." % form,
+            "I signed the %s." % form if mode == MODE_MAIL else
+            "I signed the %s (typed my name online, or signed in ink on paper)." % form,
             "Every document in my packet is included.",
             "I kept a copy of everything for myself.",
         ]
@@ -437,13 +506,13 @@ def build_guide_pdf(case, entries=None):
     # 5. After filing
     if mode != MODE_ATTORNEY:
         story.append(Paragraph("After you file", H2))
-    after = AFTER_FILING
+    after = profile["after_filing"]
     if mode == MODE_ATTORNEY:
         after = [
             ("Your attorney files your application.",
              "Your portal will show the <b>File your application</b> step as complete "
              "once it has been sent."),
-        ] + AFTER_FILING[1:]
+        ] + profile["after_filing"][1:]
     for title, text in after:
         story.append(Paragraph("<b>%s</b> %s" % (title, text), BODY))
         story.append(Spacer(1, 6))
@@ -463,7 +532,7 @@ def build_guide_pdf(case, entries=None):
     doc = BaseDocTemplate(
         buffer, pagesize=letter, leftMargin=MARGIN, rightMargin=MARGIN,
         topMargin=1.0 * inch, bottomMargin=0.85 * inch,
-        title="How to file your citizenship application", author="LexImmigrate",
+        title=profile["title"], author="LexImmigrate",
     )
     frame = Frame(MARGIN, 0.85 * inch, CONTENT_W, PAGE_H - 1.85 * inch,
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)

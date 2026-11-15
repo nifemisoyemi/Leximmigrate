@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}{{ app.display_name }} — LexImmigrate{% endblock %}
+
+{% block content %}
+<!-- WHAT IT IS -->
+<section class="app-hero">
+  <div class="wrap">
+    <div><a href="{% url 'applications' %}" class="portal-back">← All applications</a></div>
+    <span class="eyebrow">Form {{ app.main_form_code|default:app.code }}{% if app.main_form_name %} · {{ app.main_form_name }}{% endif %}</span>
+    <h1>{{ app.display_name }}</h1>
+    <p class="lead">{{ app.summary }}</p>
+    <div class="hero-cta">
+      <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary btn-lg">Start here — it's free</a>
+      <a href="#packages" class="btn btn-ghost btn-lg">See packages</a>
+    </div>
+    <div class="microtrust"><span class="dot"></span> A few questions, about 2 minutes. No account or payment needed to start.</div>
+  </div>
+</section>
+
+<!-- WHO IT IS FOR -->
+{% if app.who_for_list %}
+<section class="band-sky">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Who it's for</span>
+      <h2>This is for you if:</h2>
+    </div>
+    <ul class="intro-list app-who">
+      {% for line in app.who_for_list %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">How it works</span>
+      <h2>Your journey, step by step.</h2>
+      <p>After you choose a package, your online portal walks you through these steps in order. You always know what comes next.</p>
+    </div>
+    <ol class="app-steps">
+      {% for step in steps %}
+        <li>
+          <span class="app-step-num">{{ forloop.counter }}</span>
+          <div>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.description }}</p>
+            {% if step.requires_attorney_meeting %}<span class="j-tag">Packages with attorney help</span>{% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  </div>
+</section>
+
+<!-- PACKAGES -->
+<section id="packages" class="band-sky">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Packages</span>
+      <h2>Choose how much help you want.</h2>
+      <p>All packages are one-time purchases and non-refundable. Government filing fees are separate and are paid directly to USCIS.</p>
+    </div>
+    <div class="tiers{% if packages|length == 4 %} tiers-4{% endif %}">
+      {% for package in packages %}
+      <div class="tier">
+        <div class="name">{{ package.tier.name }}</div>
+        {% if package.display_tagline %}<div class="who">{{ package.display_tagline }}</div>{% endif %}
+        <div class="price">{{ package.price_display }} <span>one-time</span></div>
+        {% include "_package_features.html" %}
+        <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-ghost">Start here</a>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="app-packages-note">You pick a package after a short, free eligibility check. We recommend one based on your answers, and the choice is always yours.</p>
+  </div>
+</section>
+
+<!-- OTHER APPLICATIONS -->
+{% if other_applications %}
+<section>
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Looking for something else?</span>
+      <h2>Other applications.</h2>
+    </div>
+    <div class="apptypes">
+      {% for other in other_applications %}
+        <a class="apptype" href="{% url 'application_detail' other.slug %}">
+          <span class="tag">Available now</span>
+          <h3>{{ other.display_name }}</h3>
+          <p>{{ other.summary }}</p>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

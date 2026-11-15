@@ -8,7 +8,7 @@ from .models import (
 
 @admin.register(ApplicationType)
 class ApplicationTypeAdmin(admin.ModelAdmin):
-    list_display = ("code", "name", "is_active", "order")
+    list_display = ("code", "name", "slug", "is_active", "order")
     list_editable = ("is_active", "order")
 
 

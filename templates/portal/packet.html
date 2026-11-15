@@ -22,20 +22,20 @@
     {% elif fee_waiver %}
       <p><strong>You're requesting a fee waiver (Form I-912), so you must file by mail</strong> — fee waivers can't be submitted online.</p>
       <ol class="packet-list">
-        <li>Print your completed N-400 and sign it.</li>
+        <li>Print your completed {{ form_code }} and sign it.</li>
         <li>Include your signed Form I-912 and the proof of income or benefits it asks for.</li>
         <li>Add copies of every document in this packet, in the order shown below.</li>
-        <li>Mail everything to the USCIS lockbox address for your state (check the official N-400 page — addresses change).</li>
+        <li>Mail everything to the USCIS lockbox address for your state (check the official {{ form_code }} page — addresses change).</li>
       </ol>
     {% else %}
       <p><strong>Recommended: file online.</strong> It's faster and the fee is lower.</p>
       <ol class="packet-list">
-        <li>Sign in to your free USCIS online account and open your N-400 (or start it, using your draft as the answer key).</li>
+        <li>Sign in to your free USCIS online account and open your {{ form_code }} (or start it, using your draft as the answer key).</li>
         <li>Upload each document in this packet where USCIS asks for evidence — your category names here match what they'll ask for.</li>
         <li>Pay the filing fee directly to USCIS and submit.</li>
         <li>Save your receipt number — the next step in your portal uses it.</li>
       </ol>
-      <p style="margin-top:10px;color:var(--muted)">Prefer paper? Print and sign your N-400, include copies of everything below, and mail it to the USCIS lockbox address for your state.</p>
+      <p style="margin-top:10px;color:var(--muted)">Prefer paper? Print and sign your {{ form_code }}, include copies of everything below, and mail it to the USCIS lockbox address for your state.</p>
     {% endif %}
   </div>
 

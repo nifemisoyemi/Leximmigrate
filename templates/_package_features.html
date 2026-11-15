@@ -1,0 +1,34 @@
+{% comment %}
+  The bullet list on a package card. Used by the checkout packages page and
+  the public Applications pages. Expects `package`.
+
+  If the package has its own `features` (set in the seed/admin), those are
+  shown. Otherwise the list is built from the tier's capability flags, which
+  is how the citizenship (N-400) packages work.
+{% endcomment %}
+<ul>
+  {% if package.feature_list %}
+    {% for feature in package.feature_list %}<li>{{ feature }}</li>{% endfor %}
+  {% else %}
+    <li>Step-by-step naturalization guide, latest official forms &amp; document checklist</li>
+    {% if package.tier.level == 1 %}
+      <li>You prepare and file everything yourself, at your own pace</li>
+    {% endif %}
+    {% if package.tier.includes_document_review %}
+      <li>A licensed immigration attorney reviews your complete application and evidence before you file</li>
+    {% endif %}
+    {% if package.tier.included_meetings %}
+      <li>{{ package.tier.included_meetings }} one-on-one meeting{{ package.tier.included_meetings|pluralize }} with your attorney
+        <small class="fineprint">{{ package.tier.meetings_note }}</small></li>
+    {% endif %}
+    {% if package.tier.includes_interview_coaching and not package.tier.includes_representation %}
+      <li>Full preparation for your USCIS interview, side by side with your attorney</li>
+    {% endif %}
+    {% if package.tier.includes_representation %}
+      <li>Your attorney prepares, files &amp; represents you — including at your USCIS interview</li>
+    {% endif %}
+  {% endif %}
+</ul>
+{% if package.tier.includes_representation and not package.feature_list %}
+  <div class="price-note">Travel expenses for interview attendance not included.</div>
+{% endif %}

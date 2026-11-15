@@ -1,8 +1,8 @@
 {% extends "portal/base_portal.html" %}
 
 {% block portal %}
-  <h1 class="app-h1">{{ request.user.first_name }}, welcome to your citizenship journey.</h1>
-  <p class="app-sub">{{ case.package.tier.name }} · {{ case.application_type.name }} · Case #{{ case.pk }}</p>
+  <h1 class="app-h1">{{ request.user.first_name }}, welcome to your {{ case.application_type.journey_label|default:"case" }}.</h1>
+  <p class="app-sub">{{ case.package.tier.name }} · {{ case.application_type.display_name }} · Case #{{ case.pk }}</p>
 
   <p class="app-lead">Based on where you are, we recommend the following next steps:</p>
   <div class="next-cards">
@@ -12,10 +12,16 @@
       <h3>{{ current_case_step.template.title }}</h3></div>
       <span class="nc-arrow">→</span>
     </a>
-    {% else %}
+    {% elif case.application_type.has_study_resources %}
     <a class="next-card" href="{% url 'portal:resources' %}">
       <div><span class="nc-label">All steps complete</span>
       <h3>Keep studying for your interview</h3></div>
+      <span class="nc-arrow">→</span>
+    </a>
+    {% else %}
+    <a class="next-card" href="{% url 'portal:help' %}">
+      <div><span class="nc-label">All steps complete</span>
+      <h3>Questions? We're here to help</h3></div>
       <span class="nc-arrow">→</span>
     </a>
     {% endif %}

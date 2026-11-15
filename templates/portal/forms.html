@@ -5,7 +5,7 @@
 {% block portal %}
   <span class="eyebrow">Forms</span>
   <h1 class="app-h1">Every form you might need, in one place.</h1>
-  <p class="app-sub">These are the official U.S. government forms for your citizenship application. Each button takes you to the form on the USCIS website.</p>
+  <p class="app-sub">These are the official U.S. government forms for your application. Each button takes you to the form on the USCIS website.</p>
 
   {% if represented %}
     <div class="step-note" style="margin:0 0 26px">Your attorney prepares and files these forms for you. This page is here so you can see what is being filed on your behalf.</div>
@@ -14,7 +14,7 @@
   <div class="forms-rules">
     <h2>Before you download anything</h2>
     <ul>
-      <li><strong>Most people only need the first form, the N-400.</strong> The others are for special situations. Each one says who it is for.</li>
+      <li><strong>Most people only need the first form{% if case.application_type.main_form_code %}, the {{ case.application_type.main_form_code }}{% endif %}.</strong> The others are for special situations. Each one says who it is for.</li>
       <li><strong>Download each form right before you fill it out.</strong> USCIS updates its forms and will send back an old version.</li>
       <li><strong>The forms are free.</strong> Never pay a website for a blank form.</li>
     </ul>
@@ -40,7 +40,7 @@
 
   {% if not represented %}
     <div class="step-note" style="margin-top:30px">
-      Finished filling out your N-400? Upload it on the <a href="{% url 'portal:application' %}"><strong>Application</strong></a> page so it becomes part of your filing packet.
+      Finished filling out your {{ case.application_type.main_form_code|default:"application" }}? Upload it on the <a href="{% url 'portal:application' %}"><strong>Application</strong></a> page so it becomes part of your filing packet.
     </div>
   {% endif %}
 {% endblock %}

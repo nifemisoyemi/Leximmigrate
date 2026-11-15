@@ -12,4 +12,8 @@ urlpatterns = [
     path("contact/", views.contact, name="contact"),
     path("followup/", views.followup, name="followup"),
     path("result/", views.result, name="result"),
+    # Per-application pages. These MUST stay last: "<slug>/" would otherwise
+    # swallow the fixed paths above (question/, back/, ...).
+    path("<slug:slug>/", views.intro, name="intro"),
+    path("<slug:slug>/begin/", views.begin, name="begin_app"),
 ]

@@ -51,6 +51,23 @@ class Command(BaseCommand):
             defaults=dict(
                 name="Naturalization", order=1, is_active=True,
                 description="Application for U.S. citizenship (naturalization).",
+                # How this application is shown to the public (chooser page,
+                # Applications pages, quiz, portal).
+                slug="citizenship",
+                public_name="U.S. Citizenship",
+                headline="Become a U.S. citizen",
+                summary="Apply for U.S. citizenship (naturalization) with a guided, "
+                        "step-by-step process and as much attorney help as you choose.",
+                who_for="You have had your green card for 5 years, or 3 years if you "
+                        "are married to a U.S. citizen\n"
+                        "You are 18 or older\n"
+                        "You want to vote, travel with a U.S. passport, or stop "
+                        "renewing your green card",
+                journey_label="citizenship journey",
+                main_form_code="N-400",
+                main_form_name="Application for Naturalization",
+                not_eligible_heading="You're not quite eligible yet",
+                has_study_resources=True,
             ),
         )
         self.stdout.write(("Created " if created else "Updated ") + f"application type: {n400.code}")

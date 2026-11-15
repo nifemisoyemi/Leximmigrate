@@ -168,31 +168,45 @@ def _uncomplete_step(case, step):
 ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png"}
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024   # 15 MB
 
-# Quiz question keyword -> the M-477 category orders that answer implies.
-INFERENCE_RULES = [
-    ("married to", {"yes"}, [3, 4, 5, 6]),
-    ("trip outside", {"yes", "unsure"}, [8]),
-    ("arrested", {"yes"}, [10, 11, 12, 13]),
-    ("income tax", {"no", "unsure"}, [14]),
-    ("basic english", {"no", "unsure"}, [15]),
-]
+# Per application: (keyword in the quiz question, answers that count,
+# the document category orders that answer implies).
+INFERENCE_RULES = {
+    # N-400: category orders follow the USCIS M-477 checklist.
+    "N-400": [
+        ("married to", {"yes"}, [3, 4, 5, 6]),
+        ("trip outside", {"yes", "unsure"}, [8]),
+        ("arrested", {"yes"}, [10, 11, 12, 13]),
+        ("income tax", {"no", "unsure"}, [14]),
+        ("basic english", {"no", "unsure"}, [15]),
+    ],
+    # I-90: the reason for the new card decides the extra documents.
+    "I-90": [
+        ("why do you need a new card", {"name_change"}, [2]),
+        ("why do you need a new card", {"mistake"}, [3]),
+        ("why do you need a new card", {"never_received"}, [4]),
+    ],
+}
 
 
 def _infer_applicable(case):
     """Pre-toggle conditional categories from the client's quiz answers.
     Runs only on a case's very first visit to the checklist."""
+    rules = INFERENCE_RULES.get(case.application_type.code, [])
     lead = (
-        Lead.objects.filter(converted_user=case.client, likely_eligible=True)
+        Lead.objects.filter(
+            converted_user=case.client, likely_eligible=True,
+            questionnaire__application_type=case.application_type,
+        )
         .order_by("-created_at").first()
     )
-    if not lead or not lead.answers:
+    if not lead or not lead.answers or not rules:
         return []
     questions = {str(q.id): q.text.lower() for q in
                 Question.objects.filter(questionnaire=lead.questionnaire)}
     orders = set()
     for qid, value in lead.answers.items():
         text = questions.get(str(qid), "")
-        for keyword, values, category_orders in INFERENCE_RULES:
+        for keyword, values, category_orders in rules:
             if keyword in text and str(value).lower() in values:
                 orders.update(category_orders)
     return list(
@@ -475,6 +489,7 @@ def packet(request):
         "case": case, "active": "packet",
         "groups": groups,
         "guide_filename": packet_guide.GUIDE_FILENAME,
+        "form_code": case.application_type.main_form_code or "application",
         "forms_count": sum(1 for g in groups if g["category"].is_form),
         "docs_count": sum(1 for g in groups if not g["category"].is_form),
         "represented": case.package.tier.includes_representation,
@@ -574,6 +589,10 @@ def resources(request):
     if not case:
         return redirect("accounts:home")
  
+    # Only applications with a test to study for have this page.
+    if not case.application_type.has_study_resources:
+        return redirect("portal:dashboard")
+
     has_access = case.package.tier.includes_interview_coaching
  
     return render(request, "portal/resources.html", {
