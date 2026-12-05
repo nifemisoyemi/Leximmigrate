@@ -9,6 +9,7 @@ urlpatterns = [
     path("begin/", views.begin, name="begin"),
     path("question/", views.question, name="question"),
     path("back/", views.back, name="back"),
+    path("change-answer/", views.change_answer, name="change_answer"),
     path("contact/", views.contact, name="contact"),
     path("followup/", views.followup, name="followup"),
     path("result/", views.result, name="result"),

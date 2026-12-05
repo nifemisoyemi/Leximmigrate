@@ -1,0 +1,27 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Messages — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <span class="eyebrow">Messages</span>
+  <h1 class="app-h1">Updates about your case.</h1>
+  <p class="app-sub">Every important update is saved here, newest first, so you never have to search your email for it.</p>
+
+  {% for message in inbox %}
+    <article class="msg{% if message.is_new %} msg-new{% endif %}">
+      <div class="msg-head">
+        <span class="msg-kind">{% if message.kind == "attorney" %}From your attorney{% else %}Case update{% endif %}</span>
+        <span class="msg-date">{{ message.created_at|date:"M j, Y" }}{% if message.is_new %} · <b>New</b>{% endif %}</span>
+      </div>
+      <h3>{{ message.subject }}</h3>
+      <div class="msg-body">{{ message.body|linebreaks }}</div>
+      {% if message.action_url %}
+        <a href="{{ message.action_url }}" class="btn btn-ghost btn-sm">{{ message.action_label|default:"Open" }}</a>
+      {% endif %}
+    </article>
+  {% empty %}
+    <div class="step-card"><p>No messages yet. When something happens on your case, you will see it here.</p></div>
+  {% endfor %}
+
+  <p class="app-sub" style="margin-top:26px">Need to tell us something? Use <a href="{% url 'portal:help' %}" style="color:var(--brand);font-weight:600">Get Help</a> and a real person will respond.</p>
+{% endblock %}

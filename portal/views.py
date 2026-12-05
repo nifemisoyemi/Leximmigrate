@@ -23,7 +23,7 @@ from catalog.models import DocumentCategory, OfficialForm, Question, WorkflowSte
 from . import packet_guide
 
 SECTIONS = {
-    
+
 }
 ## view functions: resources, help_center
 ## near any the other portal views
@@ -52,6 +52,10 @@ def dashboard(request):
     )
 
     return render(request, "portal/dashboard.html", {
+        "unread_messages": list(case.messages.filter(read_at__isnull=True)[:2]),
+        "show_welcome": case.welcomed_at is None,
+        "review_tier": case.package.tier.includes_document_review,
+        "represented": case.package.tier.includes_representation,
         "case": case,
         "steps": steps,
         "current_case_step": current_case_step,
@@ -82,7 +86,7 @@ def step_detail(request, step_id):
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
- 
+
     step = get_object_or_404(
         CaseStep.objects.select_related("template"), id=step_id, case=case,
     )
@@ -92,18 +96,20 @@ def step_detail(request, step_id):
         return redirect("portal:documents")
     if step.template.is_application_step:
         return redirect("portal:application")
- 
+
     def _next_open_step():
         nxt = (case.steps.select_related("template")
                .filter(template__order__gt=step.template.order)
                .order_by("template__order").first())
         return nxt if nxt and nxt.status != CaseStep.Status.LOCKED else None
 
-    if request.method == "POST" and request.POST.get("action") == "complete":
+    firm_step = services.is_firm_step(case, step) and case.application_type.firm_files
+
+    if request.method == "POST" and request.POST.get("action") == "complete" and not firm_step:
         _complete_step(case, step)
         nxt = _next_open_step()
         return redirect("portal:step", step_id=nxt.id) if nxt else redirect("portal:dashboard")
-    
+
     if request.method == "POST" and request.POST.get("action") == "uncomplete":
         _uncomplete_step(case, step)
         return redirect("portal:step", step_id=step.id)
@@ -112,7 +118,7 @@ def step_detail(request, step_id):
         "{{ meetings_note }}", case.package.tier.meetings_note or ""
     )
     rendered_body = Template(body_source).render(Context({"case": case}))
- 
+
     return render(request, "portal/step_detail.html", {
         "case": case,
         "step": step,
@@ -121,12 +127,34 @@ def step_detail(request, step_id):
         "can_self_complete": (
             step.status in (CaseStep.Status.AVAILABLE, CaseStep.Status.IN_PROGRESS)
             and not step.template.is_document_gate
+            and not firm_step
         ),
-        "can_uncomplete": step.status == CaseStep.Status.COMPLETE and not step.template.is_document_gate,
-        "next_step": _next_open_step(),
+        "can_uncomplete": (step.status == CaseStep.Status.COMPLETE
+                           and not step.template.is_document_gate and not firm_step),
+        "firm_step": firm_step,
         "packet_ready": services.packet_ready(case),
         "acuity_owner_id": settings.ACUITY_OWNER_ID,
+        **_step_nav(case, step),
     })
+
+
+def _step_nav(case, case_step):
+    """Where a step sits in THIS client's journey: its number (1, 2, 3... with
+    no gaps, even when the package skips a step), the total, the step before,
+    and the step after if it is open. Used by every step page."""
+    steps = list(case.steps.select_related("template").order_by("template__order"))
+    for number, s in enumerate(steps, start=1):
+        s.number = number
+    if case_step is None or case_step.id not in [s.id for s in steps]:
+        return {"step_number": None, "step_total": len(steps), "prev_step": None, "next_step": None}
+    index = [s.id for s in steps].index(case_step.id)
+    following = steps[index + 1] if index + 1 < len(steps) else None
+    return {
+        "step_number": index + 1,
+        "step_total": len(steps),
+        "prev_step": steps[index - 1] if index > 0 else None,
+        "next_step": following if following and following.status != CaseStep.Status.LOCKED else None,
+    }
 
 
 def _complete_step(case, step):
@@ -180,6 +208,10 @@ INFERENCE_RULES = {
         ("basic english", {"no", "unsure"}, [15]),
     ],
     # I-90: the reason for the new card decides the extra documents.
+    "FOIA": [
+        ("court hearing", {"yes"}, [2]),
+        ("whose immigration records", {"other"}, [3]),
+    ],
     "I-90": [
         ("why do you need a new card", {"name_change"}, [2]),
         ("why do you need a new card", {"mistake"}, [3]),
@@ -225,9 +257,17 @@ def documents(request):
     can_edit = services.client_can_edit_documents(case)
     frozen = case.status == Case.Status.PENDING_REVIEW
 
-    all_categories = list(
-        DocumentCategory.objects.filter(application_type=case.application_type, is_form=False)
-        .order_by("order")
+    chosen_option_ids = set(case.options.values_list("id", flat=True))
+    all_categories = [
+        c for c in DocumentCategory.objects.filter(
+            application_type=case.application_type, is_form=False, is_firm_provided=False,
+        ).order_by("order")
+        if c.only_for_option_id is None or c.only_for_option_id in chosen_option_ids
+    ]
+    # Files our team uploaded for the client (e.g. the records we obtained).
+    from_firm = list(
+        case.documents.filter(category__is_firm_provided=True)
+        .select_related("category").order_by("-uploaded_at")
     )
 
     # First visit: pre-toggle from quiz answers.
@@ -321,10 +361,14 @@ def documents(request):
     needs_fixes = case.documents.filter(status=Document.Status.NEEDS_REVISION).exists()
 
     return render(request, "portal/documents.html", {
+        **_step_nav(case, case.steps.filter(template__is_document_gate=True).first()),
         "case": case,
-        "active": "documents",
+        "active": "case",
         "required": required,
         "optional": optional,
+        "has_applicable_optional": any(e["applies"] for e in optional),
+        "from_firm": from_firm,
+        "firm_files": case.application_type.firm_files,
         "can_edit": can_edit,
         "frozen": frozen,
         "review_tier": case.package.tier.includes_document_review,
@@ -354,7 +398,12 @@ def _validate_upload(category, upload, toggled_ids):
 
 
 def _checklist_ready(case, all_categories, toggled_ids):
-    every = list(DocumentCategory.objects.filter(application_type=case.application_type))
+    chosen_option_ids = set(case.options.values_list("id", flat=True))
+    every = [
+        c for c in DocumentCategory.objects.filter(
+            application_type=case.application_type, is_firm_provided=False)
+        if c.only_for_option_id is None or c.only_for_option_id in chosen_option_ids
+    ]
     doc_cat_ids = set(case.documents.values_list("category_id", flat=True))
     waive_forms = case.package.tier.includes_representation
     any_applicable = False
@@ -374,24 +423,24 @@ def application(request):
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
- 
+
     step_template = WorkflowStepTemplate.objects.filter(
         application_type=case.application_type, is_application_step=True
     ).first()
     case_step = case.steps.filter(template=step_template).first() if step_template else None
     if case_step and case_step.status == CaseStep.Status.LOCKED:
         return redirect("portal:dashboard")
- 
+
     can_edit = case.status == Case.Status.GATHERING
     forms = list(
         DocumentCategory.objects.filter(application_type=case.application_type, is_form=True)
         .order_by("order")
     )
     toggled_ids = set(case.applicable_categories.values_list("id", flat=True))
- 
+
     if request.method == "POST":
         action = request.POST.get("action")
- 
+
         if action == "toggles" and can_edit:
             chosen = set(int(x) for x in request.POST.getlist("applies") if x.isdigit())
             keep = set(case.applicable_categories.exclude(is_form=True).values_list("id", flat=True))
@@ -401,7 +450,18 @@ def application(request):
             )
             messages.success(request, "Updated which forms apply to you.")
             return redirect("portal:application")
- 
+
+        if action == "toggle_one" and can_edit:
+            # "I need this form" / "I don't need this form" on one extra form.
+            category = next((c for c in forms if str(c.id) == request.POST.get("category_id")
+                             and not c.is_required), None)
+            if category:
+                if category.id in toggled_ids:
+                    case.applicable_categories.remove(category)
+                else:
+                    case.applicable_categories.add(category)
+            return redirect(f"{reverse('portal:application')}#cat-{request.POST.get('category_id', '')}")
+
         if action == "upload" and can_edit:
             category = next((c for c in forms if str(c.id) == request.POST.get("category_id")), None)
             upload = request.FILES.get("file")
@@ -416,14 +476,14 @@ def application(request):
                 )
                 messages.success(request, f"Uploaded to “{category.name}”.")
             return redirect(f"{reverse('portal:application')}#cat-{request.POST.get('category_id', '')}")
- 
+
         if action == "delete" and can_edit:
             case.documents.filter(
                 id=request.POST.get("document_id"),
                 status__in=[Document.Status.UPLOADED, Document.Status.NEEDS_REVISION],
             ).delete()
             return redirect("portal:application")
- 
+
         if action == "complete" and case_step and case_step.status in (
             CaseStep.Status.AVAILABLE, CaseStep.Status.IN_PROGRESS
         ):
@@ -433,26 +493,33 @@ def application(request):
                 return redirect("portal:dashboard")
             messages.error(request, "Upload your completed application draft first.")
             return redirect("portal:application")
- 
+
         return redirect("portal:application")
- 
+
     docs_by_category = {}
     for doc in case.documents.filter(category__is_form=True).select_related("category").order_by("uploaded_at"):
         docs_by_category.setdefault(doc.category_id, []).append(doc)
- 
+
+    # The blank form to download for each form category (matched by form code).
+    official = {
+        f.code: f for f in OfficialForm.objects.filter(
+            application_type=case.application_type, is_active=True)
+    }
     required, optional = [], []
     for c in forms:
         entry = {"category": c, "docs": docs_by_category.get(c.id, []),
-                 "applies": c.is_required or c.id in toggled_ids}
+                 "applies": c.is_required or c.id in toggled_ids,
+                 "official": official.get(c.form_code)}
         (required if c.is_required else optional).append(entry)
- 
+
     body_source = (step_template.body if step_template else "").replace(
         "{{ meetings_note }}", case.package.tier.meetings_note or ""
     )
     rendered_body = Template(body_source).render(Context({"case": case}))
- 
+
     return render(request, "portal/application.html", {
-        "case": case, "active": "application",
+        **_step_nav(case, case_step),
+        "case": case, "active": "case",
         "step_template": step_template, "case_step": case_step,
         "rendered_body": rendered_body,
         "required": required, "optional": optional,
@@ -469,34 +536,36 @@ def packet(request):
         return redirect("accounts:home")
     if not services.packet_ready(case):
         return redirect("portal:dashboard")
- 
+
     docs = (case.documents.select_related("category")
             .exclude(status=Document.Status.REJECTED)
             .order_by("category__is_form", "category__order", "uploaded_at"))
     # is_form=True sorts after False, so reverse to put forms first:
     docs = sorted(docs, key=lambda d: (not d.category.is_form, d.category.order, d.uploaded_at))
- 
+
     groups = []
     for d in docs:
         if not groups or groups[-1]["category"].id != d.category_id:
             groups.append({"category": d.category, "docs": []})
         groups[-1]["docs"].append(d)
- 
+
     applicable_ids = set(case.applicable_categories.values_list("id", flat=True))
     fee_waiver = any(c.form_code == "I-912" for c in case.applicable_categories.all())
- 
+
     return render(request, "portal/packet.html", {
         "case": case, "active": "packet",
         "groups": groups,
         "guide_filename": packet_guide.GUIDE_FILENAME,
+        "file_step": case.steps.filter(template__requires_review_to_unlock=True)
+                     .exclude(status=CaseStep.Status.LOCKED).first(),
         "form_code": case.application_type.main_form_code or "application",
         "forms_count": sum(1 for g in groups if g["category"].is_form),
         "docs_count": sum(1 for g in groups if not g["category"].is_form),
         "represented": case.package.tier.includes_representation,
         "fee_waiver": fee_waiver,
     })
- 
- 
+
+
 @login_required
 def packet_zip(request):
     """The whole filing packet as one ZIP: the how-to-file guide (PDF) on top,
@@ -541,6 +610,62 @@ def _forms_ready(case, forms, toggled_ids):
     return True
 
 @login_required
+def my_forms(request):
+    """Read-only list of the forms this client has uploaded."""
+    return _my_files(request, forms=True)
+
+
+@login_required
+def my_documents(request):
+    """Read-only list of the documents this client has uploaded, plus any
+    files our team has added for them."""
+    return _my_files(request, forms=False)
+
+
+def _my_files(request, forms):
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+
+    uploaded = (
+        case.documents.filter(category__is_form=forms, category__is_firm_provided=False)
+        .exclude(status=Document.Status.REJECTED)
+        .select_related("category").order_by("category__order", "uploaded_at")
+    )
+    groups = []
+    for doc in uploaded:
+        if not groups or groups[-1]["category"].id != doc.category_id:
+            groups.append({"category": doc.category, "docs": []})
+        groups[-1]["docs"].append(doc)
+
+    from_firm = [] if forms else list(
+        case.documents.filter(category__is_firm_provided=True)
+        .select_related("category").order_by("-uploaded_at")
+    )
+
+    # Where the client goes to add or change files: the matching journey step,
+    # if it is open to them yet.
+    if forms:
+        step = case.steps.filter(template__is_application_step=True).first()
+        edit_url = reverse("portal:application")
+    else:
+        step = case.steps.filter(template__is_document_gate=True).first()
+        edit_url = reverse("portal:documents")
+    step_open = bool(step and step.status != CaseStep.Status.LOCKED)
+
+    return render(request, "portal/my_files.html", {
+        "case": case,
+        "active": "my_forms" if forms else "my_documents",
+        "showing_forms": forms,
+        "groups": groups,
+        "from_firm": from_firm,
+        "file_count": sum(len(g["docs"]) for g in groups),
+        "edit_url": edit_url if step_open else "",
+        "step_title": step.template.title if step else "",
+    })
+
+
+@login_required
 def forms_library(request):
     """Every official form for this application, explained in plain English,
     each linking to its official USCIS page. Open at any point in the journey."""
@@ -572,10 +697,10 @@ def appointments(request):
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
- 
+
     tier = case.package.tier
     can_book = tier.included_meetings > 0 or tier.includes_representation
- 
+
     return render(request, "portal/appointments.html", {
         "case": case,
         "active": "appointments",
@@ -588,13 +713,13 @@ def resources(request):
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
- 
+
     # Only applications with a test to study for have this page.
     if not case.application_type.has_study_resources:
         return redirect("portal:dashboard")
 
     has_access = case.package.tier.includes_interview_coaching
- 
+
     return render(request, "portal/resources.html", {
         "case": case,
         "active": "resources",
@@ -602,11 +727,44 @@ def resources(request):
     })
 
 @login_required
+def messages_inbox(request):
+    """Updates about the case and messages from the firm, newest first.
+    Opening the page marks everything as read."""
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+
+    inbox = list(case.messages.all())
+    unread_ids = [m.id for m in inbox if m.read_at is None]
+    if unread_ids:
+        case.messages.filter(id__in=unread_ids).update(read_at=timezone.now())
+    for m in inbox:
+        m.is_new = m.id in unread_ids          # still highlighted on this visit
+
+    return render(request, "portal/messages.html", {
+        "case": case,
+        "active": "messages",
+        "inbox": inbox,
+        "nav_unread_messages": 0,              # they are looking at them now
+    })
+
+
+@login_required
+def welcome_done(request):
+    """The client closed the welcome introduction: don't show it again."""
+    case = _client_case(request)
+    if case and request.method == "POST" and case.welcomed_at is None:
+        case.welcomed_at = timezone.now()
+        case.save(update_fields=["welcomed_at"])
+    return redirect("portal:dashboard")
+
+
+@login_required
 def help_center(request):
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
- 
+
     if request.method == "POST":
         message = request.POST.get("message", "").strip()
         if message:
@@ -618,7 +776,7 @@ def help_center(request):
             send_help_request_received(request.user, message)
             messages.success(request, "Your message has been sent — someone will get back to you within 1–3 business days.")
         return redirect("portal:help")
- 
+
     return render(request, "portal/help.html", {
         "case": case,
         "active": "help",

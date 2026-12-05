@@ -18,18 +18,9 @@ def _packages_for(app):
 
 
 def home(request):
-    applications = list(_public_applications())
-    # The home page's package section shows the first application's packages
-    # (citizenship). Every application's packages are on its own page.
-    featured = next((a for a in applications if a.code == "N-400"), None) or (
-        applications[0] if applications else None
-    )
-    packages = _packages_for(featured) if featured else Package.objects.none()
-    return render(request, "home.html", {
-        "packages": packages,
-        "applications": applications,
-        "featured_application": featured,
-    })
+    """The home page is about every service, not one: it lists the
+    applications, and each links to its own page (with its own prices)."""
+    return render(request, "home.html", {"applications": list(_public_applications())})
 
 
 def applications(request):
@@ -45,6 +36,7 @@ def application_detail(request, slug):
     return render(request, "applications/detail.html", {
         "app": app,
         "steps": app.step_templates.order_by("order"),
+        "forms": app.official_forms.filter(is_active=True).order_by("order"),
         "packages": list(_packages_for(app)),
         "other_applications": [a for a in _public_applications() if a.pk != app.pk],
     })

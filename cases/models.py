@@ -67,7 +67,13 @@ class Case(models.Model):
         "catalog.DocumentCategory", blank=True, related_name="cases_applicable"
     )
     documents_submitted_at = models.DateTimeField(null=True, blank=True)
-    
+    # When the client closed the welcome introduction (empty = show it).
+    welcomed_at = models.DateTimeField(null=True, blank=True)
+
+    # Choices made at checkout, for applications that have them (e.g. which
+    # agencies a records request goes to).
+    options = models.ManyToManyField("catalog.ServiceOption", blank=True, related_name="cases")
+
     created_at = models.DateTimeField(auto_now_add=True)
     last_activity_at = models.DateTimeField(auto_now=True)
 
@@ -171,6 +177,40 @@ class Consultation(models.Model):
         return f"{self.case} · {self.scheduled_at:%Y-%m-%d %H:%M}"
 
 
+class Message(models.Model):
+    """
+    A message TO the client, shown in the portal's Messages page. Two kinds:
+
+      UPDATE    written automatically when something happens on the case
+                (documents approved, a document needs fixing, request sent...)
+      ATTORNEY  written by someone at the firm, from the admin
+
+    Email can fail or be missed; a Message is always there when the client
+    logs in. It counts as unread until the client opens the Messages page.
+    """
+    class Kind(models.TextChoices):
+        UPDATE = "update", "Case update"
+        ATTORNEY = "attorney", "From your attorney"
+
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="messages")
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.ATTORNEY)
+    subject = models.CharField(max_length=200)
+    body = models.TextField()
+    # Optional button under the message, e.g. "Open your documents".
+    action_label = models.CharField(max_length=80, blank=True)
+    action_url = models.CharField(max_length=200, blank=True)
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.subject} ({self.case})"
+
+
 class InternalNote(models.Model):
     """Staff-only note on a case. NOT visible to the client."""
     case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="internal_notes")
@@ -235,6 +275,13 @@ class Payment(models.Model):
 
     stripe_checkout_session_id = models.CharField(max_length=200, blank=True)
     stripe_payment_intent_id = models.CharField(max_length=200, blank=True)
+
+    # What the client chose at checkout (copied to the Case when it is created).
+    options = models.ManyToManyField("catalog.ServiceOption", blank=True, related_name="payments")
+
+    @property
+    def amount_display(self):
+        return f"${self.amount_cents / 100:,.0f}"
 
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)

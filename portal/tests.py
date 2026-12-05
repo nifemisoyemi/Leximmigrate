@@ -74,8 +74,13 @@ class FormsLibraryTests(TestCase):
         response = self.client.get(reverse("portal:forms"))
         self.assertEqual(response.status_code, 200)
         for form in OfficialForm.objects.all():
-            self.assertContains(response, f"Get Form {form.code} from USCIS")
-            self.assertContains(response, form.url)
+            # One click to the blank form itself; the address change has no
+            # PDF to fill out, so it links to the online page instead.
+            if form.pdf_url:
+                self.assertContains(response, f"Download Form {form.code}")
+                self.assertContains(response, form.pdf_url)
+            else:
+                self.assertContains(response, form.url)
         self.assertNotContains(response, "Your attorney prepares and files these forms")
 
     def test_full_service_client_is_told_the_attorney_files(self):
@@ -87,7 +92,7 @@ class FormsLibraryTests(TestCase):
         OfficialForm.objects.filter(code="N-336").update(is_active=False)
         self.login_client(self.diy)
         response = self.client.get(reverse("portal:forms"))
-        self.assertNotContains(response, "Get Form N-336 from USCIS")
+        self.assertNotContains(response, "Download Form N-336")
 
     def test_forms_page_is_open_before_the_application_step_unlocks(self):
         """A brand-new case (only step 1 open) can still read the Forms page."""

@@ -120,9 +120,8 @@ CATEGORIES = [
 
      # --- Forms (live on the Application step, not the Documents page) ------
     (19, "Completed Form N-400 (your application draft)", True, False,
-     "Your filled-out N-400, saved as a PDF — not yet submitted to USCIS. "
-     "Download the official form from the link on this step, fill it out "
-     "completely, and upload the draft here.",
+     "Your citizenship application. Fill it out completely, save it as a "
+     "PDF, and upload it here. Do not send it to the government yet.",
      True, "https://www.uscis.gov/n-400", "N-400"),
  
     (20, "Form N-648 — medical certification for a test exception", False, False,

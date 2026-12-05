@@ -65,6 +65,18 @@ def _lead_application_code(lead):
     return "N-400"       # leads from before there was more than one application
 
 
+def _options_for(package):
+    """The choices a client makes when buying this package (e.g. which
+    agencies a records request goes to). Empty for most packages."""
+    return list(package.application_type.options.filter(is_active=True).order_by("order"))
+
+
+def _chosen_options(package, option_ids):
+    """The valid chosen options for this package, from ids kept in the session."""
+    wanted = {int(i) for i in (option_ids or []) if str(i).isdigit()}
+    return [o for o in _options_for(package) if o.id in wanted]
+
+
 # --- package selection -------------------------------------------------------
 
 def packages(request):
@@ -97,18 +109,40 @@ def confirm(request, package_id):
         id=package_id, application_type__code=_lead_application_code(lead), is_active=True,
     )
 
+    options = _options_for(package)
+
+    def page(error="", chosen_ids=None):
+        if chosen_ids is None:
+            chosen_ids = {o.id for o in options if o.is_default}
+        return render(request, "checkout/confirm.html", {
+            "package": package,
+            "options": options,
+            "main_option_count": sum(1 for o in options if not o.is_addon),
+            "chosen_ids": chosen_ids,
+            "total_display": f"${package.total_for(o for o in options if o.id in chosen_ids) / 100:,.0f}",
+            "error": error,
+        })
+
     if request.method == "POST":
+        chosen = _chosen_options(package, request.POST.getlist("options"))
+        chosen_ids = {o.id for o in chosen}
+        if options and not chosen:
+            return page("Please choose at least one.", chosen_ids)
+        if chosen and all(o.is_addon for o in chosen):
+            return page("An add-on can't be bought by itself. Please also choose at least one "
+                        "of the main options.", chosen_ids)
         if request.POST.get("acknowledge") != "on" or request.POST.get("agree_terms") != "on":
-            return render(request, "checkout/confirm.html", {
-                "package": package,
-                "error": "Please check both boxes to continue — the refund policy and the terms.",
-            })
-        request.session[CHECKOUT_KEY] = {"package_id": package.id, "acknowledged": True}
+            return page("Please check both boxes to continue — the refund policy and the terms.",
+                        chosen_ids if options else None)
+        request.session[CHECKOUT_KEY] = {
+            "package_id": package.id, "acknowledged": True,
+            "option_ids": sorted(chosen_ids),
+        }
         if request.user.is_authenticated:
             return redirect("checkout:pay")
         return redirect("accounts:register")
 
-    return render(request, "checkout/confirm.html", {"package": package})
+    return page()
 
 
 def help_me(request):
@@ -142,22 +176,31 @@ def pay(request):
         id=state["package_id"], is_active=True,
     )
 
+    # Choices made on the confirm page (e.g. agencies). A package that has
+    # choices cannot be paid for without at least one.
+    chosen = _chosen_options(package, state.get("option_ids"))
+    if _options_for(package) and (not chosen or all(o.is_addon for o in chosen)):
+        return redirect("checkout:confirm", package_id=package.id)
+    amount_cents = package.total_for(chosen)
+    product_name = f"LexImmigrate {package.tier.name} — {package.application_type.name}"
+    if chosen:
+        product_name += " (" + ", ".join(o.code for o in chosen) + ")"
+
     if request.method == "POST":
         payment = Payment.objects.create(
             user=request.user,
             package=package,
-            amount_cents=package.price_cents,
+            amount_cents=amount_cents,
             currency=package.currency,
         )
+        payment.options.set(chosen)
         session = stripe.checkout.Session.create(
             mode="payment",
             line_items=[{
                 "price_data": {
                     "currency": package.currency.lower(),
-                    "unit_amount": package.price_cents,
-                    "product_data": {
-                        "name": f"LexImmigrate {package.tier.name} — {package.application_type.name}",
-                    },
+                    "unit_amount": amount_cents,
+                    "product_data": {"name": product_name},
                 },
                 "quantity": 1,
             }],
@@ -172,7 +215,11 @@ def pay(request):
         payment.save(update_fields=["stripe_checkout_session_id"])
         return redirect(session.url, permanent=False)
 
-    return render(request, "checkout/pay.html", {"package": package})
+    return render(request, "checkout/pay.html", {
+        "package": package,
+        "chosen": chosen,
+        "total_display": f"${amount_cents / 100:,.0f}",
+    })
 
 
 @login_required
@@ -245,7 +292,13 @@ def _fulfill(session):
         ).order_by("order")
         if tier.included_meetings == 0 and not tier.includes_representation:
             step_templates = step_templates.filter(requires_attorney_meeting=False)
-        step_templates = list(step_templates)
+        # Steps that belong to one choice (e.g. the FBI step) only exist for
+        # clients who made that choice.
+        chosen = list(payment.options.all())
+        step_templates = [
+            t for t in step_templates
+            if t.only_for_option_id is None or t.only_for_option_id in {o.id for o in chosen}
+        ]
         case = Case.objects.create(
             client=payment.user,
             package=payment.package,
@@ -265,6 +318,7 @@ def _fulfill(session):
         payment.stripe_payment_intent_id = session["payment_intent"] or ""
         payment.case = case
         payment.save()
+        case.options.set(chosen)
 
         from cases.notifications import send_receipt, send_case_started
         send_receipt(payment)

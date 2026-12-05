@@ -2,7 +2,15 @@
 
 {% block portal %}
   <h1 class="app-h1">{{ request.user.first_name }}, welcome to your {{ case.application_type.journey_label|default:"case" }}.</h1>
-  <p class="app-sub">{{ case.package.tier.name }} · {{ case.application_type.display_name }} · Case #{{ case.pk }}</p>
+  <p class="app-sub">{{ case.package.tier.name }} · {{ case.application_type.display_name }}{% if case.options.all %} ({% for option in case.options.all %}{{ option.code }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}</p>
+
+  {% for message in unread_messages %}
+    <a class="msg-banner" href="{% url 'portal:messages' %}">
+      <span class="msg-banner-tag">New</span>
+      <span class="msg-banner-text"><strong>{{ message.subject }}</strong></span>
+      <span class="msg-banner-go">Read it →</span>
+    </a>
+  {% endfor %}
 
   <p class="app-lead">Based on where you are, we recommend the following next steps:</p>
   <div class="next-cards">
@@ -48,34 +56,41 @@
   </div>
 
   <div class="journey-head">
-    <span class="eyebrow">Your guided journey</span>
+    <span class="eyebrow">Your guided journey · <a href="#" id="welcomeOpen" class="welcome-open">Show the introduction</a></span>
     <div class="portal-progress">
       <div class="pp-label">{{ done_count }} of {{ total_count }} steps complete</div>
       <div class="pp-track"><span style="width:{{ pct }}%"></span></div>
     </div>
   </div>
 
-  <ol class="journey">
+  <ol class="timeline">
     {% for step in steps %}
-    <li class="j-step j-{{ step.status }}">
-      <div class="j-marker">
-        {% if step.status == "complete" %}✓{% else %}{{ step.template.order }}{% endif %}
+    <li class="t-step t-{{ step.status }}{% if step == current_case_step %} t-current{% endif %}">
+      <span class="t-dot">{% if step.status == "complete" %}✓{% else %}{{ forloop.counter }}{% endif %}</span>
+      {% if step == current_case_step %}
+      <div class="t-box">
+        <div class="t-text">
+          <h3>{{ step.template.title }}</h3>
+          <p>{{ step.template.description }}</p>
+        </div>
+        <a href="{% url 'portal:step' step.id %}" class="btn btn-primary btn-sm">{% if step.status == "in_progress" %}Continue{% else %}Start{% endif %}</a>
       </div>
-      <div class="j-body">
-        <h3>{{ step.template.title }}</h3>
-        <p>{{ step.template.description }}</p>
-        {% if step.status == "locked" %}
-          <span class="j-tag">Unlocks after the previous step</span>
-        {% elif step.status == "complete" %}
-          <span class="j-tag done">Completed {{ step.completed_at|date:"M j" }}</span>
-          <a href="{% url 'portal:step' step.id %}" class="btn btn-ghost btn-sm" style="margin-top:8px">Review this step</a>
-        {% else %}
-          <a href="{% url 'portal:step' step.id %}" class="btn btn-primary btn-sm" style="margin-top:8px">
-            {% if step.template.is_document_gate %}Go to documents{% elif step.template.is_application_step %}Go to your application{% else %}Open this step{% endif %}
-          </a>
-        {% endif %}
+      {% else %}
+      <div class="t-row">
+        <div class="t-text">
+          <h3>{{ step.template.title }}</h3>
+          <p>{{ step.template.description }}</p>
+        </div>
+        <span class="t-meta">
+          {% if step.status == "locked" %}Opens after step {{ forloop.counter0 }}
+          {% elif step.status == "complete" %}Completed {{ step.completed_at|date:"M j" }} <a href="{% url 'portal:step' step.id %}">View</a>
+          {% else %}Ready to start <a href="{% url 'portal:step' step.id %}">Open</a>{% endif %}
+        </span>
       </div>
+      {% endif %}
     </li>
     {% endfor %}
   </ol>
+
+  {% include "portal/_welcome.html" %}
 {% endblock %}

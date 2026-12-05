@@ -4,7 +4,7 @@
 
 {% block portal %}
   <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
-  <span class="eyebrow">Step {{ step.template.order }}</span>
+  <span class="eyebrow">Step {{ step_number }} of {{ step_total }}</span>
   <h1 class="app-h1">{{ step.template.title }}</h1>
 
   <div class="step-card">
@@ -31,6 +31,10 @@
       <script src="https://embed.acuityscheduling.com/js/embed.js" type="text/javascript"></script>
     {% endif %}
 
+    {% if firm_step and step.status != "complete" %}
+      <div class="step-note">Our team does this step for you. You don't need to do anything here. We'll email you as soon as it's done.</div>
+    {% endif %}
+
     {% if can_self_complete %}
     <form method="post" style="margin-top:22px">
       {% csrf_token %}
@@ -46,9 +50,6 @@
       <button type="submit" class="btn btn-ghost">Mark as not complete</button>
     </form>
     {% endif %}
-    {% if next_step %}
-      <a href="{% url 'portal:step' next_step.id %}" class="btn btn-ghost" style="margin-top:14px">Next: {{ next_step.template.title }} →</a>
-    {% endif %}
   </div>
 
   {% if step.template.resource_cards.all %}
@@ -61,4 +62,6 @@
       {% endfor %}
     </div>
   {% endif %}
+
+  {% include "portal/_step_nav.html" %}
 {% endblock %}

@@ -108,7 +108,7 @@ class Command(BaseCommand):
              "package includes, this portal will always show you exactly where you stand.",
              [("See how long this usually takes", "https://egov.uscis.gov/processing-times/"),
               ("USCIS's official eligibility tool (full detail)", "https://www.uscis.gov/citizenship-resource-center/learn-about-citizenship/naturalization-eligibility-tool")]),
- 
+
             (2, "Fill out your application",
              "Prepare the official form — carefully, and before you file anything.",
              False, True, False, False, True,
@@ -120,29 +120,23 @@ class Command(BaseCommand):
              "required."
              "{% else %}"
              "This is the official form the government uses to decide your case: "
-             "<strong>Form N-400, Application for Naturalization</strong>. It's long "
-             "— about 20 pages — but every question is something you know about "
-             "your own life. Take your time, answer honestly, and don't leave "
-             "anything blank.\n\n"
-             "<strong>How to prepare it:</strong>\n"
-             "1. Download the official form below (or start it in a free USCIS "
-             "online account if you plan to file online — you can save a copy "
-             "before submitting).\n"
-             "2. Fill it out completely. If a question doesn't apply to you, "
-             "write \"N/A\" rather than skipping it.\n"
-             "3. <strong>Do not submit it to USCIS yet.</strong> Save your completed "
-             "draft and upload it here.\n\n"
+             "<strong>Form N-400, Application for Naturalization</strong>. It is "
+             "long, but every question is about your own life. Take your time and "
+             "answer honestly.\n\n"
+             "1. <strong>Download</strong> the blank form below.\n"
+             "2. <strong>Fill it out completely.</strong> If a question does not apply "
+             "to you, write \"N/A\" instead of leaving it blank.\n"
+             "3. <strong>Upload it here.</strong> Do not send it to the government "
+             "yet. You do that later, at the File step.\n\n"
              "{% if case.package.tier.includes_document_review %}"
-             "A licensed attorney will review your draft together with your "
-             "documents before you file — this is where mistakes get caught."
+             "A licensed attorney reviews your form together with your documents "
+             "before you file."
              "{% else %}"
-             "Once you've uploaded your draft, you can move on to gathering your "
-             "documents. You'll file both together at the File step."
+             "After you upload your form, you move on to gathering your documents."
              "{% endif %}"
              "{% endif %}",
-             [("Form N-400 — official form & instructions", "https://www.uscis.gov/n-400"),
-              ("Start the N-400 online with a free USCIS account", "https://myaccount.uscis.gov/")]),
- 
+             []),
+
             (3, "Gather your documents",
              "Your checklist — built just for you, not the government's one-size-fits-all list.",
              True, False, False, False, False,
@@ -165,7 +159,7 @@ class Command(BaseCommand):
              "my checklist</strong>. That's it — you're ready for the next step."
              "{% endif %}",
              []),
- 
+
             (4, "Confirm eligibility",
              "Meet your attorney — a quick check-in before you file anything.",
              False, False, False, True, False,
@@ -176,7 +170,7 @@ class Command(BaseCommand):
              "Go to <strong>Appointments</strong> in the menu to pick a day and time "
              "that works for you. {{ meetings_note }}",
              [("Not sure if you should apply yet?", "https://www.uscis.gov/citizenship/learn-about-citizenship/should-i-consider-us-citizenship")]),
- 
+
             (5, "File your application",
              "Time to actually submit your application to the government.",
              False, True, True, False, False,
@@ -186,23 +180,18 @@ class Command(BaseCommand):
              "You'll see it marked \"Filed\" here the moment it's submitted, and "
              "you don't need to do anything else for this step."
              "{% else %}"
-             "This is the step where your application actually gets submitted to "
-             "USCIS — the draft you prepared, plus the documents you gathered.\n\n"
-             "<strong>Filing online is usually the better choice</strong> — it's "
-             "typically faster and costs less than mailing in a paper form. To file "
-             "online, you'll need a free USCIS account (just an email address and a "
-             "few minutes to set up, if you don't already have one).\n\n"
-             "Paper filing by mail is only required in specific cases — mainly if "
-             "you're asking for a reduced fee or a fee waiver."
-             "{% endif %}"
-             "\n\n"
-             "One more thing: the government's filing fee is paid <strong>directly to "
-             "USCIS</strong>, separately from what you paid LexImmigrate. Check the "
-             "current amount before you file, since it changes from time to time.",
-             [("Form N-400 — official form & instructions", "https://www.uscis.gov/n-400"),
-              ("File online with a free USCIS account", "https://myaccount.uscis.gov/"),
-              ("Check the current filing fee", "https://www.uscis.gov/forms/filing-fees")]),
- 
+             "<strong>You're ready to file.</strong> Everything you prepared is in "
+             "your <strong>Filing packet</strong>, in the menu on the left.\n\n"
+             "1. Open your Filing packet and choose <strong>How to file</strong>. It "
+             "walks you through every step, including how to create your free "
+             "USCIS account.\n"
+             "2. File your application.\n"
+             "3. Come back here and mark this step complete.\n\n"
+             "The government's filing fee is paid directly to USCIS. It is separate "
+             "from what you paid LexImmigrate."
+             "{% endif %}",
+             [("Check the current filing fee", "https://www.uscis.gov/forms/filing-fees")]),
+
             (6, "Check your application status",
              "See exactly where your case stands, anytime — no phone calls, no waiting.",
              False, False, False, False, False,
@@ -217,7 +206,7 @@ class Command(BaseCommand):
              "what that time is for{% endif %}.",
              [("Check your case status", "https://egov.uscis.gov/"),
               ("See typical wait times", "https://egov.uscis.gov/processing-times/")]),
- 
+
             (7, "Complete application requirements",
              "Biometrics — a quick visit for fingerprints and a photo.",
              False, False, False, False, False,
@@ -232,7 +221,7 @@ class Command(BaseCommand):
              "how to request a new date — but try to keep the original time if "
              "you can, since rescheduling can slow down your case.",
              [("Preparing for your biometrics appointment", "https://www.uscis.gov/forms/filing-guidance/preparing-for-your-biometric-services-appointment")]),
- 
+
             (8, "Prepare for your interview",
              "Study up — your English and citizenship test happen here too.",
              False, False, False, False, False,
@@ -257,7 +246,7 @@ class Command(BaseCommand):
               ("Civics flash cards (printable)", "https://www.uscis.gov/sites/default/files/document/flash-cards/M-623_red.pdf"),
               ("100 civics questions with audio", "https://www.uscis.gov/citizenship/find-study-materials-and-resources/study-for-the-test/100-civics-questions-and-answers-with-mp3-audio-english-version"),
               ("What happens during the interview", "https://www.uscis.gov/citizenship/learn-about-citizenship/the-naturalization-interview-and-test")]),
- 
+
             (9, "Decision",
              "What happens after your interview, whichever way it goes.",
              False, False, False, False, False,
@@ -314,5 +303,5 @@ class Command(BaseCommand):
                               installment_amount_cents=amt, is_active=True),
             )
             self.stdout.write(("Created " if created else "Updated ") + f"package: {n400.code} {tier.name}")
-            
+
         self.stdout.write(self.style.SUCCESS("Catalog seed complete."))

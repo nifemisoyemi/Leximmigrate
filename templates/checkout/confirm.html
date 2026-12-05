@@ -6,9 +6,9 @@
 <section>
   <div class="wrap confirm-wrap">
     <span class="eyebrow">One thing to confirm</span>
-    <h2>You've chosen {{ package.tier.name }}.</h2>
+    <h2>You've chosen {% if options %}the {{ package.application_type.display_name }}{% else %}{{ package.tier.name }}{% endif %}.</h2>
     <div class="confirm-card">
-      <div class="price">{{ package.price_display }} <span>one-time</span></div>
+      <div class="price"><b id="total" style="font-weight:inherit">{{ total_display }}</b> <span>one-time</span></div>
       {% if package.display_tagline %}<p class="who">{{ package.display_tagline }}</p>{% endif %}
       {% if package.tier.included_meetings %}
         <p class="who">Includes {{ package.tier.included_meetings }} one-on-one meeting{{ package.tier.included_meetings|pluralize }} with your attorney.
@@ -17,6 +17,18 @@
       {% if error %}<div class="quiz-err">{{ error }}</div>{% endif %}
       <form method="post">
         {% csrf_token %}
+        {% if options %}
+          <div class="option-pick">
+            <h3>Which records do you want?</h3>
+            <p>Each government agency keeps its own records. Choose every one you want. Each has its own price, and your total is at the top.{% if package.all_options_price_cents %} <strong>Choose all {{ main_option_count }} main agencies together for {{ package.all_options_price_display }}.</strong>{% endif %}</p>
+            {% for option in options %}
+              <label class="doc-toggle">
+                <input type="checkbox" name="options" value="{{ option.id }}" data-price="{{ option.price_cents }}" data-addon="{% if option.is_addon %}1{% else %}0{% endif %}" {% if option.id in chosen_ids %}checked{% endif %}>
+                <span><strong>{{ option.name }}</strong> <b class="option-price">{% if option.is_addon %}+{% endif %}{{ option.price_display }}</b><br><small>{{ option.description }}{% if option.is_addon %} This is an add-on: choose it together with at least one of the others.{% endif %}</small></span>
+              </label>
+            {% endfor %}
+          </div>
+        {% endif %}
         <label class="ack">
           <input type="checkbox" name="acknowledge">
           <span>I understand that all packages are one-time purchases and <strong>non-refundable</strong>. If I want to change packages later, I'll need to purchase separately.</span>
@@ -35,4 +47,29 @@
     </div>
   </div>
 </section>
+{% if options %}
+<script>
+  // Keep the price on the page in step with the boxes that are checked.
+  (function () {
+    var total = document.getElementById('total');
+    var bundle = {% if package.all_options_price_cents %}{{ package.all_options_price_cents }}{% else %}null{% endif %};
+    var mainCount = document.querySelectorAll('input[name="options"][data-addon="0"]').length;
+    function update() {
+      var main = 0, addons = 0, mainChosen = 0;
+      document.querySelectorAll('input[name="options"]:checked').forEach(function (box) {
+        var price = parseInt(box.getAttribute('data-price'), 10) || 0;
+        if (box.getAttribute('data-addon') === '1') { addons += price; }
+        else { main += price; mainChosen += 1; }
+      });
+      if (bundle !== null && mainCount > 0 && mainChosen === mainCount) { main = bundle; }
+      var cents = main + addons;
+      total.textContent = '$' + Math.round(cents / 100).toLocaleString('en-US');
+    }
+    document.querySelectorAll('input[name="options"]').forEach(function (box) {
+      box.addEventListener('change', update);
+    });
+    update();
+  })();
+</script>
+{% endif %}
 {% endblock %}

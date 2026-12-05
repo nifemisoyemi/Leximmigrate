@@ -1,0 +1,9 @@
+Hi {{ user.first_name }},
+
+Good news: our team has completed this step of your case:
+
+"{{ step.template.title }}"
+
+Log in to your portal to see what happens next.
+
+— The LexImmigrate team

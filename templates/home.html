@@ -1,38 +1,49 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}LexImmigrate — U.S. immigration, made clear{% endblock %}
 
 {% block content %}
 <!-- HERO -->
-<section class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <span class="eyebrow">U.S. immigration, made clear</span>
-      <h1>You decide how much <em>lawyering</em> you need.</h1>
-      <p class="lead">Whether you're becoming a U.S. citizen or renewing your green card, we guide you through it clearly — and you choose how much attorney help you want, from doing it yourself to full representation.</p>
-      <div class="hero-cta">
-        <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start here — it's free</a>
-        <a href="#how" class="btn btn-ghost btn-lg">See how it works</a>
-      </div>
-      <div class="microtrust"><span class="dot"></span> A few questions, about 2 minutes. No account or payment needed to start.</div>
+<section class="hero hero-simple">
+  <div class="wrap">
+    <span class="eyebrow">U.S. immigration, made clear</span>
+    <h1>You decide how much <em>lawyering</em> you need.</h1>
+    <p class="lead">We guide you through your immigration paperwork step by step, in plain English. You choose how much attorney help you want, from doing it yourself to having an attorney handle it for you.</p>
+    <div class="hero-cta">
+      <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start here</a>
+      <a href="#how" class="btn btn-ghost btn-lg">See how it works</a>
     </div>
+    <div class="microtrust"><span class="dot"></span> A few questions, about 2 minutes. No account or payment needed to start.</div>
+  </div>
+</section>
 
-    <div class="spectrum" role="img" aria-label="A spectrum of support from do-it-yourself to full attorney support">
-      <h4>Choose your level of support</h4>
-      <p style="color:var(--muted);font-size:.95rem">Every package includes the full guided process. You add as much attorney help as you want.</p>
-      <div class="track">
-        <span class="node n1"></span>
-        <span class="node n2"></span>
-        <span class="node n3"></span>
-      </div>
-      <div class="labels"><span>DIY</span><span>Enhanced</span><span>Full Service</span></div>
-      <div class="ends"><span>You lead the way</span><span>We file &amp; represent you</span></div>
+<!-- WHAT WE HELP WITH -->
+<section id="services" class="band-sky">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">What we help with</span>
+      <h2>What do you need help with?</h2>
+      <p>Pick one to see who it is for, how it works, and what it costs.</p>
+    </div>
+    <div class="app-list">
+      {% for app in applications %}
+        <article class="app-list-card">
+          <span class="choose-form">Form {{ app.main_form_code|default:app.code }}</span>
+          <h3>{{ app.display_name }}</h3>
+          <p>{{ app.summary }}</p>
+          <div class="app-list-actions">
+            <a href="{% url 'application_detail' app.slug %}" class="btn btn-ghost">How it works &amp; pricing</a>
+            <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary">Start here</a>
+          </div>
+        </article>
+      {% endfor %}
     </div>
   </div>
 </section>
 
 <!-- HOW IT WORKS -->
-<section id="how" class="band-sky">
+<section id="how">
   <div class="wrap">
     <div class="sec-head">
       <span class="eyebrow">How it works</span>
@@ -40,84 +51,9 @@
       <p>No guessing. See where you stand, then choose the level of help that fits you.</p>
     </div>
     <div class="path">
-      <div class="step"><div class="bar"></div><h3>Check your eligibility</h3><p>Tell us what you need help with, then answer a few quick, plain-language questions to see where you stand.</p></div>
-      <div class="step"><div class="bar"></div><h3>Review your results</h3><p>See where you stand and the package we recommend for your situation.</p></div>
-      <div class="step"><div class="bar"></div><h3>Choose your package</h3><p>Pick how much attorney help you want, create your account, and begin the guided process.</p></div>
-    </div>
-  </div>
-</section>
-
-<!-- PACKAGES -->
-<section id="packages">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">{% if featured_application %}{{ featured_application.display_name }} · {% endif %}Four ways to do this</span>
-      <h2>Every applicant is the star of their own case.</h2>
-      <p>The only question is how big a crew you want behind you. Every package includes the step-by-step naturalization guide, the latest official forms, a document checklist, and a clear breakdown of filing fees — which are paid separately to the government. All packages are one-time purchases and non-refundable.</p>
-    </div>
-    <div class="tiers tiers-4">
-      {% for package in packages %}
-      <div class="tier{% if package.tier.level == 3 %} featured{% endif %}">
-        {% if package.tier.level == 3 %}<span class="flag">Most chosen</span>{% endif %}
-        <div class="kicker">
-          {% if package.tier.level == 1 %}The Rockstar{% elif package.tier.level == 2 %}Rockstar + Soundcheck{% elif package.tier.level == 3 %}Rockstar + Producer{% else %}Rockstar + Full Crew{% endif %}
-        </div>
-        <div class="name">{{ package.tier.name }}</div>
-        {% if package.tier.tagline %}<div class="who">{{ package.tier.tagline }}</div>{% endif %}
-        <div class="price">{{ package.price_display }} <span>one-time</span></div>
-        <ul>
-          <li>Step-by-step naturalization guide, forms &amp; checklist</li>
-          {% if package.tier.level == 1 %}
-            <li>You prepare and file everything yourself</li>
-          {% endif %}
-          {% if package.tier.includes_document_review %}
-            <li>A licensed attorney reviews your complete application before you file</li>
-          {% endif %}
-          {% if package.tier.included_meetings %}
-            <li>{{ package.tier.included_meetings }} one-on-one attorney meeting{{ package.tier.included_meetings|pluralize }}
-              <small class="fineprint">{{ package.tier.meetings_note }}</small></li>
-          {% endif %}
-          {% if package.tier.includes_interview_coaching and not package.tier.includes_representation %}
-            <li>Full USCIS interview preparation with your attorney</li>
-          {% endif %}
-          {% if package.tier.includes_representation %}
-            <li>Your attorney prepares, files &amp; represents you — including at your interview</li>
-          {% endif %}
-        </ul>
-        {% if package.tier.includes_representation %}
-          <div class="price-note">Travel expenses for interview attendance not included.</div>
-        {% endif %}
-        <a href="{% url 'quiz:start' %}" class="btn {% if package.tier.level == 3 %}btn-primary{% else %}btn-ghost{% endif %}">Start here</a>
-      </div>
-      {% endfor %}
-    </div>
-    {% for app in applications %}{% if app != featured_application %}
-      <p class="app-packages-note">{{ app.headline|default:app.display_name }}? <a href="{% url 'application_detail' app.slug %}#packages">See the {{ app.display_name|lower }} packages →</a></p>
-    {% endif %}{% endfor %}
-  </div>
-</section>
-
-<!-- APPLICATION TYPES -->
-<section class="band-sky">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">What we help with</span>
-      <h2>Pick the application you need.</h2>
-      <p>Each one comes with a guided, step-by-step process and as much attorney help as you choose.</p>
-    </div>
-    <div class="apptypes">
-      {% for app in applications %}
-      <a class="apptype" href="{% url 'application_detail' app.slug %}">
-        <span class="tag">Available now</span>
-        <h3>{{ app.display_name }} ({{ app.main_form_code|default:app.code }})</h3>
-        <p>{{ app.summary }}</p>
-      </a>
-      {% endfor %}
-      <div class="apptype soon">
-        <span class="tag">Coming soon</span>
-        <h3>More application types</h3>
-        <p>Additional immigration applications will be added as the platform grows.</p>
-      </div>
+      <div class="step"><div class="bar"></div><h3>Tell us what you need</h3><p>Pick the service you need, then answer a few quick, plain-language questions.</p></div>
+      <div class="step"><div class="bar"></div><h3>See your options</h3><p>We show you where you stand and the level of help we recommend for your situation.</p></div>
+      <div class="step"><div class="bar"></div><h3>Follow your steps</h3><p>Create your account, and your online portal walks you through everything in order.</p></div>
     </div>
   </div>
 </section>
@@ -133,7 +69,7 @@
     <div class="trust-grid">
       <div>
         <div class="bio">
-          <div class="avatar">YS</div>
+          <div class="avatar"><img src="{% static 'img/ysl-hummingbird.png' %}" alt="YSL Immigration Lawyers logo"></div>
           <div>
             <h3>Yohana Saucedo</h3>
             <div class="role">Founder · YSL Immigration Lawyers</div>
@@ -165,8 +101,8 @@
   <div class="wrap">
     <span class="eyebrow">Ready when you are</span>
     <h2>Find out where you stand.</h2>
-    <p>Answer a few questions and we'll tell you where you stand and which package fits. It's free, and takes about two minutes.</p>
-    <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start the free eligibility check</a>
+    <p>Answer a few questions and we'll tell you where you stand and which level of help fits. It takes about two minutes.</p>
+    <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start here</a>
   </div>
 </section>
 {% endblock %}

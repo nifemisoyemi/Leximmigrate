@@ -28,12 +28,18 @@ class ApplicationType(models.Model):
     journey_label = models.CharField(max_length=80, blank=True)      # "citizenship journey"
     main_form_code = models.CharField(max_length=20, blank=True)     # "N-400"
     main_form_name = models.CharField(max_length=200, blank=True)    # "Application for Naturalization"
+    eligible_heading = models.CharField(
+        max_length=120, blank=True, default="You're likely eligible")
     not_eligible_heading = models.CharField(
         max_length=120, blank=True, default="You're not quite eligible yet")
     result_tip = models.TextField(
         blank=True, help_text="Optional note shown on the quiz result page.")
     # Whether the portal shows the Study Resources page (test preparation).
     has_study_resources = models.BooleanField(default=False)
+    # True when the firm sends the request to the government for EVERY package
+    # of this application (e.g. a records request). The client then has no
+    # filing packet, and cannot tick off the steps the firm performs.
+    firm_files = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["order", "name"]
@@ -46,8 +52,47 @@ class ApplicationType(models.Model):
         return self.public_name or self.name
 
     @property
+    def has_application_step(self):
+        return self.step_templates.filter(is_application_step=True).exists()
+
+    @property
     def who_for_list(self):
         return [line.strip() for line in self.who_for.splitlines() if line.strip()]
+
+
+class ServiceOption(models.Model):
+    """
+    A choice the client makes when buying, for applications that have one.
+    Today: which government agencies a records request goes to (USCIS, CBP,
+    ICE, FBI). The client picks one or more at checkout; the choices are
+    saved on the Payment and then on the Case.
+    """
+    application_type = models.ForeignKey(
+        ApplicationType, on_delete=models.CASCADE, related_name="options")
+    code = models.CharField(max_length=20)            # "USCIS"
+    name = models.CharField(max_length=120)           # "USCIS (immigration file)"
+    description = models.TextField(blank=True)        # plain English, shown at checkout
+    order = models.PositiveIntegerField(default=0)
+    price_cents = models.PositiveIntegerField(default=0)   # what this choice costs
+    # An add-on can only be bought together with at least one regular choice
+    # (the FBI background check is an add-on to a records request).
+    is_addon = models.BooleanField(default=False)
+    is_default = models.BooleanField(default=False)   # pre-checked at checkout
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["application_type", "order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application_type", "code"], name="unique_option_per_application")
+        ]
+
+    @property
+    def price_display(self):
+        return f"${self.price_cents / 100:,.0f}"
+
+    def __str__(self):
+        return f"{self.application_type.code} · {self.name}"
 
 
 class Tier(models.Model):
@@ -62,6 +107,9 @@ class Tier(models.Model):
         REVIEW = 2, "Attorney Review"
         ENHANCED = 3, "Enhanced"
         FULL_SERVICE = 4, "Full Service"
+        # A single flat-price service, for applications that don't come in
+        # levels (e.g. an immigration records request).
+        FLAT = 5, "Flat Fee"
 
     level = models.IntegerField(choices=Level.choices, unique=True)
     name = models.CharField(max_length=100)
@@ -118,6 +166,37 @@ class Package(models.Model):
     def price_display(self):
         return f"${self.price_cents / 100:,.0f}"
 
+    # Bundle price: what the client pays for ALL the main choices together
+    # (add-ons are extra). Empty = no bundle, the prices simply add up.
+    all_options_price_cents = models.PositiveIntegerField(null=True, blank=True)
+
+    @property
+    def all_options_price_display(self):
+        if self.all_options_price_cents is None:
+            return ""
+        return f"${self.all_options_price_cents / 100:,.0f}"
+
+    def total_for(self, options):
+        """What the client pays, in cents. For applications with choices
+        (see ServiceOption) each choice has its own price and the total is
+        their sum; `price_cents` is then only the "starting at" price shown
+        on cards. Choosing every main choice gets the bundle price, if one is
+        set. With no choices, it is simply `price_cents`."""
+        options = list(options)
+        if not options:
+            return self.price_cents
+        main = [o for o in options if not o.is_addon]
+        addons = [o for o in options if o.is_addon]
+        main_total = sum(o.price_cents for o in main)
+        if self.all_options_price_cents is not None:
+            every_main = set(
+                self.application_type.options
+                .filter(is_active=True, is_addon=False).values_list("id", flat=True)
+            )
+            if every_main and {o.id for o in main} == every_main:
+                main_total = self.all_options_price_cents
+        return main_total + sum(o.price_cents for o in addons)
+
     @property
     def display_tagline(self):
         return self.tagline or self.tier.tagline
@@ -152,9 +231,15 @@ class WorkflowStepTemplate(models.Model):
     # Step only exists for tiers that include attorney interaction
     # (skipped at case creation for pure-DIY tiers).
     requires_attorney_meeting = models.BooleanField(default=False)
-    # The "fill out your application" step: renders the application page 
-    # (form downloads + draft uploads) instead of the generic step page. 
+    # The "fill out your application" step: renders the application page
+    # (form downloads + draft uploads) instead of the generic step page.
     is_application_step = models.BooleanField(default=False)
+    # Step only exists for cases that chose this option (e.g. the FBI step of
+    # a records request). Empty = the step is for everyone.
+    only_for_option = models.ForeignKey(
+        "ServiceOption", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="step_templates",
+    )
 
     body = models.TextField(
         blank=True,
@@ -180,8 +265,17 @@ class DocumentCategory(models.Model):
     description = models.TextField(blank=True)
     is_required = models.BooleanField(default=True)
     allows_multiple = models.BooleanField(default=True)
-    # Form categories live on the Application step, not the Documents page. 
-    is_form = models.BooleanField(default=False) 
+    # Form categories live on the Application step, not the Documents page.
+    is_form = models.BooleanField(default=False)
+    # Files the FIRM gives the client (e.g. the records we obtained for them).
+    # Staff upload these in the admin; the client can download but not upload,
+    # and they never count toward the client's checklist.
+    is_firm_provided = models.BooleanField(default=False)
+    # Only shown to cases that chose this option. Empty = for everyone.
+    only_for_option = models.ForeignKey(
+        "ServiceOption", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="document_categories",
+    )
     form_url = models.URLField(blank=True) # official download link
     form_code = models.CharField(max_length=20, blank=True) # "N-400"
     order = models.PositiveIntegerField(default=0)
@@ -313,6 +407,10 @@ class OfficialForm(models.Model):
     who_needs = models.TextField()                  # who needs it, in plain English
     tip = models.TextField(blank=True)              # one practical thing to know
     url = models.URLField()                         # official page for the form
+    # Direct link to the blank form itself (a PDF on uscis.gov), so the client
+    # downloads it in one click. Blank when there is no PDF to fill out (for
+    # example a change of address, which is done online).
+    pdf_url = models.URLField(blank=True)
     is_active = models.BooleanField(default=True)
 
     class Meta:

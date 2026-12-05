@@ -8,6 +8,9 @@
     <div class="quiz-step">Eligibility check</div>
     <h1>{{ app.not_eligible_heading|default:"You're not quite eligible yet" }}</h1>
     <p>{{ stop_reason }}</p>
+    {% if can_change_answer %}
+      <p><a href="{% url 'quiz:change_answer' %}" class="btn btn-ghost btn-sm">← Picked the wrong answer? Change it</a></p>
+    {% endif %}
     {% if followup_done %}
       <p style="margin-top:18px"><strong>Got it — your information has been sent to our team. Someone will follow up within 1-3 business days.</strong></p>
     {% else %}
@@ -26,7 +29,7 @@
     {% endif %}
   {% else %}
     <div class="quiz-step">Good news</div>
-    <h1>You're likely eligible</h1>
+    <h1>{{ app.eligible_heading|default:"You're likely eligible" }}</h1>
     <p>Based on your answers, here's the package we recommend:</p>
     {% if lead.recommended_package %}
       <div class="rec-tier">{{ lead.recommended_package.tier.name }}</div>

@@ -1,0 +1,50 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}{% if showing_forms %}My forms{% else %}My documents{% endif %} — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <span class="eyebrow">{% if showing_forms %}My forms{% else %}My documents{% endif %}</span>
+  <h1 class="app-h1">{% if showing_forms %}The forms you have uploaded.{% else %}The documents you have uploaded.{% endif %}</h1>
+  <p class="app-sub">
+    {% if showing_forms %}These are the application forms you filled out and uploaded. Click a file to open it.
+    {% else %}These are the supporting documents you uploaded for your application. Click a file to open it.{% endif %}
+  </p>
+
+  {% if from_firm %}
+    <h2 class="portal-h2">From our team</h2>
+    <div class="doc-cat" style="margin-bottom:26px">
+      {% for doc in from_firm %}
+        <div class="doc-row s-approved">
+          <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
+          <span class="doc-status">{{ doc.category.name }} · added {{ doc.uploaded_at|date:"M j" }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% for group in groups %}
+    <h2 class="portal-h2"{% if not forloop.first %} style="margin-top:26px"{% endif %}>{{ group.category.name }}</h2>
+    <div class="doc-cat">
+      {% for doc in group.docs %}
+        <div class="doc-row s-{{ doc.status }}">
+          <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
+          <span class="doc-status">{{ doc.get_status_display }} · uploaded {{ doc.uploaded_at|date:"M j" }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <div class="step-card">
+      <p>{% if showing_forms %}You have not uploaded any forms yet.{% else %}You have not uploaded any documents yet.{% endif %}
+      {% if edit_url %}You do that on the “{{ step_title }}” step.{% elif step_title %}You will do that on the “{{ step_title }}” step, which opens after the steps before it.{% endif %}</p>
+    </div>
+  {% endfor %}
+
+  <div class="packet-actions" style="margin-top:26px">
+    {% if edit_url %}
+      <a href="{{ edit_url }}" class="btn btn-primary">{% if file_count %}Add or change {% if showing_forms %}forms{% else %}documents{% endif %}{% else %}Go to that step{% endif %}</a>
+    {% endif %}
+    {% if showing_forms %}
+      <a href="{% url 'portal:forms' %}" class="btn btn-ghost">Download blank forms</a>
+    {% endif %}
+  </div>
+{% endblock %}

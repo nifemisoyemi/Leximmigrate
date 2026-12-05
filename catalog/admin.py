@@ -3,6 +3,7 @@ from django.contrib import admin
 from .models import (
     ApplicationType, Tier, Package, WorkflowStepTemplate,
     DocumentCategory, Questionnaire, Question, QuestionOption, OfficialForm,
+    ServiceOption,
 )
 
 
@@ -36,6 +37,15 @@ class WorkflowStepTemplateAdmin(admin.ModelAdmin):
 class DocumentCategoryAdmin(admin.ModelAdmin):
     list_display = ("application_type", "name", "is_required", "allows_multiple", "order")
     list_filter = ("application_type", "is_required")
+
+
+@admin.register(ServiceOption)
+class ServiceOptionAdmin(admin.ModelAdmin):
+    list_display = ("application_type", "order", "code", "name", "price_cents",
+                    "is_addon", "is_default", "is_active")
+    list_filter = ("application_type",)
+    list_editable = ("price_cents", "is_active")
+    ordering = ("application_type", "order")
 
 
 @admin.register(OfficialForm)

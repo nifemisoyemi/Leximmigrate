@@ -15,7 +15,9 @@ template flagged requires_review_to_unlock stays locked until `active`.
 
 from django.utils import timezone
 from .models import Case, CaseStep, Document
-from cases.notifications import send_documents_submitted, send_review_passed, send_packet_ready
+from cases.notifications import (
+    send_documents_submitted, send_packet_ready, send_review_passed, send_step_completed,
+)
 
 def _step(case, *, gate=False, order=None):
     qs = case.steps.select_related("template")
@@ -94,7 +96,8 @@ def self_certify(case):
         gate.completed_at = timezone.now()
         gate.save(update_fields=["status", "completed_at"])
         _unlock_next_after(case, gate)
-    send_packet_ready(case)
+    if packet_ready(case):
+        send_packet_ready(case)
 
 
 def pass_review(case, reviewer=None):
@@ -123,7 +126,8 @@ def pass_review(case, reviewer=None):
                 s.save(update_fields=["status"])
             break
     send_review_passed(case)
-    send_packet_ready(case)
+    if packet_ready(case):
+        send_packet_ready(case)
 
 
 def return_for_changes(case):
@@ -158,10 +162,39 @@ def reopen_self_certified(case):
 def packet_ready(case):
     """The filing packet exists once the document gate is complete:
     self-certified (DIY) or attorney-approved (review tiers)."""
+    if case.application_type.firm_files:
+        return False        # the firm files; there is nothing for the client to send
     if case.status != Case.Status.ACTIVE:
         return False
     gate = _step(case, gate=True)
     return bool(gate and gate.status == CaseStep.Status.COMPLETE)
+
+
+def is_firm_step(case, case_step):
+    """True when the firm, not the client, performs this step for this case:
+    the step is marked firm-performed AND either the package includes
+    representation or the firm files for every package of this application."""
+    return bool(
+        case_step.template.firm_performed_for_full_service
+        and (case.package.tier.includes_representation or case.application_type.firm_files)
+    )
+
+
+def complete_firm_step(case):
+    """Staff: mark the firm-performed step that is currently open as done
+    (for example "We file your request" once it has been filed), open the next
+    step, and tell the client. Returns the completed step, or None if no
+    firm-performed step is open right now."""
+    open_statuses = (CaseStep.Status.AVAILABLE, CaseStep.Status.IN_PROGRESS)
+    for case_step in case.steps.select_related("template").order_by("template__order"):
+        if case_step.status in open_statuses and is_firm_step(case, case_step):
+            case_step.status = CaseStep.Status.COMPLETE
+            case_step.completed_at = timezone.now()
+            case_step.save(update_fields=["status", "completed_at"])
+            _unlock_next_after(case, case_step)
+            send_step_completed(case, case_step)
+            return case_step
+    return None
  
  
 def client_can_edit_documents(case):

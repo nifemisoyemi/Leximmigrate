@@ -6,21 +6,29 @@
 <section>
   <div class="wrap auth-wrap" style="max-width:640px">
     <div><a href="{% url 'quiz:start' %}" class="portal-back">← Choose something else</a></div>
-    <span class="eyebrow">{{ app.display_name }} · free eligibility check</span>
-    <h2>Find out where you stand — in about two minutes.</h2>
+    <span class="eyebrow">{{ app.display_name }}{% if not app.firm_files %} · free eligibility check{% endif %}</span>
+    <h2>{% if app.firm_files %}Let's get started — it takes about a minute.{% else %}Find out where you stand — in about two minutes.{% endif %}</h2>
     {% if app.summary %}<p class="auth-lead" style="margin-top:10px">{{ app.summary }}</p>{% endif %}
     <div class="auth-card" style="margin-top:18px">
+      {% if app.firm_files %}
+      <ul class="intro-list">
+        <li>Answer a few quick questions so we can make sure this is the right service for you</li>
+        <li>See the one flat price before you pay anything</li>
+        <li>Free to start, no account or payment needed</li>
+      </ul>
+      {% else %}
       <ul class="intro-list">
         <li>See how much attorney help you want — from doing it yourself to full representation</li>
         <li>File yourself, or have an attorney prepare and file everything for you</li>
         <li>Free to take, no account or payment needed — answer a few plain-language questions and see your result</li>
       </ul>
+      {% endif %}
       {% if has_result %}
         <div class="step-note" style="margin-bottom:18px">
           You've already checked your eligibility — <a href="{% url 'checkout:packages' %}">pick up where you left off</a>, or start over below.
         </div>
       {% endif %}
-      <a href="{% url 'quiz:begin_app' app.slug %}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">Start the eligibility check</a>
+      <a href="{% url 'quiz:begin_app' app.slug %}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">{% if app.firm_files %}Start{% else %}Start the eligibility check{% endif %}</a>
       {% if user.is_authenticated %}
         <p class="auth-alt">Don't need to retake the quiz? <a href="{% url 'accounts:home' %}">Back to my packages</a></p>
       {% else %}

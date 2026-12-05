@@ -55,6 +55,12 @@ def _fresh_state(app_code=DEFAULT_APP_CODE):
         "stop_reason": "",
         "current_id": None,
         "history": [],
+        # Every answer the visitor has given, kept even after they go Back,
+        # ONLY so the question can show their earlier choice already selected.
+        # Never used for eligibility or the recommendation (that is `answers`).
+        "remembered": {},
+        # The question whose answer ended the quiz (so it can be changed).
+        "stop_question_id": None,
     }
 
 def _has_result(request):
@@ -112,6 +118,22 @@ def question(request):
     state = request.session.get(SESSION_KEY)
     if not state:
         return redirect("quiz:start")
+
+    # The visitor used the browser's Back button and answered an EARLIER
+    # question again (every question form carries its own question id). Rewind
+    # the quiz to that question first, so the new answer replaces the old one.
+    if request.method == "POST":
+        _rewind_to(state, request.POST.get("question_id"))
+    elif not state.get("current_id"):
+        # They came BACK to the questions after the quiz ended (most browsers
+        # reload the page on Back). Reopen the question they were last on:
+        # the one that stopped the quiz, or else the final question.
+        reopen = state.get("stop_question_id") if state.get("disqualified") else (
+            state["history"][-1] if state.get("history") else None)
+        if reopen and _rewind_to(state, reopen):
+            request.session.pop(SESSION_KEY + "_followup_done", None)
+            request.session[SESSION_KEY] = state
+
     if not state.get("current_id"):
         return redirect("quiz:contact")
 
@@ -121,8 +143,9 @@ def question(request):
 
     if request.method == "POST":
         next_q = _handle_answer(request, current, state)
-        # A disqualifying answer sends us straight to contact.
+        # A disqualifying answer sends us straight to the result page.
         if state["disqualified"]:
+            state["stop_question_id"] = current.id
             state["current_id"] = None
             request.session[SESSION_KEY] = state
             return redirect("quiz:result")
@@ -138,13 +161,17 @@ def question(request):
         "progress": _progress(current, state),
         "has_back": bool(state.get("history")),
         "app": _application(state),
+        # The value they chose last time they saw this question, if any.
+        "selected": state.get("remembered", {}).get(str(current.id)),
     })
 
 
 def _handle_answer(request, current, state):
     """Record the answer, apply its effects, and return the next Question (or None)."""
+    remembered = state.setdefault("remembered", {})
     if current.kind == Question.Kind.TEXT:
         state["answers"][str(current.id)] = request.POST.get("answer", "").strip()
+        remembered[str(current.id)] = state["answers"][str(current.id)]
         return _next_in_order(current)
 
     option = current.options.filter(id=request.POST.get("option")).first()
@@ -152,6 +179,7 @@ def _handle_answer(request, current, state):
         return current  # no/invalid choice — stay on this question
 
     state["answers"][str(current.id)] = option.value
+    remembered[str(current.id)] = option.value
 
     if option.is_flag:
         state["flag_score"] += option.flag_strength
@@ -188,6 +216,57 @@ def back(request):
     _recompute(state)
     request.session[SESSION_KEY] = state
     return redirect("quiz:question")
+
+
+def _rewind_to(state, question_id):
+    """Move the quiz back to an earlier question so it can be answered again.
+    Handles two cases:
+      - the question whose answer ended the quiz ("not eligible"), and
+      - any question already answered (the visitor pressed the browser's Back).
+    Does nothing if `question_id` is the current question or isn't recognized."""
+    try:
+        question_id = int(question_id)
+    except (TypeError, ValueError):
+        return False
+    if question_id == state.get("current_id"):
+        return False
+
+    history = state.setdefault("history", [])
+    if state.get("disqualified") and question_id == state.get("stop_question_id"):
+        pass                                  # un-stop; history is already right
+    elif question_id in history:
+        # Drop that question and everything answered after it.
+        dropped = history[history.index(question_id):]
+        del history[history.index(question_id):]
+        for dropped_id in dropped:
+            state["answers"].pop(str(dropped_id), None)
+        if state.get("current_id"):
+            state["answers"].pop(str(state["current_id"]), None)
+    else:
+        return False
+
+    if state.get("stop_question_id"):
+        state["answers"].pop(str(state["stop_question_id"]), None)
+    state["answers"].pop(str(question_id), None)
+    state["disqualified"] = False
+    state["stop_reason"] = ""
+    state["stop_question_id"] = None
+    state["current_id"] = question_id
+    _recompute(state)
+    return True
+
+
+def change_answer(request):
+    """“Change my answer” on the not-eligible page: reopen the question that
+    ended the quiz."""
+    state = request.session.get(SESSION_KEY)
+    if not state:
+        return redirect("quiz:start")
+    if state.get("disqualified") and _rewind_to(state, state.get("stop_question_id")):
+        request.session.pop(SESSION_KEY + "_followup_done", None)
+        request.session[SESSION_KEY] = state
+        return redirect("quiz:question")
+    return redirect("quiz:result")
 
 def _next_in_order(current):
     return (
@@ -378,4 +457,5 @@ def result(request):
         "followup_form": ContactForm(),
         "followup_done": request.session.get(SESSION_KEY + "_followup_done", False),
         "app": _application(state),
+        "can_change_answer": disqualified and bool(state.get("stop_question_id")),
     })

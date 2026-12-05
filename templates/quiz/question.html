@@ -11,13 +11,14 @@
 
   <form method="post" action="{% url 'quiz:question' %}">
     {% csrf_token %}
+    <input type="hidden" name="question_id" value="{{ question.id }}">
     {% if question.kind == "text" %}
-      <div class="field"><input type="text" name="answer" autofocus></div>
+      <div class="field"><input type="text" name="answer" value="{{ selected|default:'' }}" autofocus></div>
     {% else %}
       <div class="quiz-options">
         {% for opt in question.options.all %}
           <label class="opt">
-            <input type="radio" name="option" value="{{ opt.id }}" required>
+            <input type="radio" name="option" value="{{ opt.id }}" required{% if opt.value == selected %} checked{% endif %}>
             <span>{{ opt.label }}</span>
           </label>
         {% endfor %}

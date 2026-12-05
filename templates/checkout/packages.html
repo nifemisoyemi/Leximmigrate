@@ -13,14 +13,19 @@
 
     <div class="sec-head">
       <span class="eyebrow">Good news, {{ lead.first_name }}{% if application %} · {{ application.display_name }}{% endif %}</span>
+      {% if packages|length == 1 %}
+      <h2>One flat price.</h2>
+      <p>This is a one-time purchase and is non-refundable. Here is exactly what it includes.</p>
+      {% else %}
       <h2>Choose how much lawyer you want.</h2>
       <p>Based on your answers, we've marked the package we recommend — but the choice is yours. All packages are one-time purchases and non-refundable, so choose with confidence.</p>
+      {% endif %}
     </div>
 
     <div class="tiers{% if packages|length == 4 %} tiers-4{% endif %}">
       {% for package in packages %}
       <div class="tier{% if package.id == recommended_id %} featured{% endif %}">
-        {% if package.id == recommended_id %}<span class="flag">Recommended for you</span>{% endif %}
+        {% if package.id == recommended_id and packages|length > 1 %}<span class="flag">Recommended for you</span>{% endif %}
         <div class="name">{{ package.tier.name }}</div>
         {% if package.display_tagline %}<div class="who">{{ package.display_tagline }}</div>{% endif %}
         <div class="price">{{ package.price_display }} <span>one-time</span></div>
@@ -32,7 +37,7 @@
 
     {% if not help_sent %}
     <div class="help-strip">
-      <p>Not sure which package fits? Packages are non-refundable — so if you're on the fence, talk to us first.</p>
+      <p>{% if packages|length == 1 %}Have a question first?{% else %}Not sure which package fits?{% endif %} Packages are non-refundable — so if you're on the fence, talk to us first.</p>
       <form method="post" action="{% url 'checkout:help' %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-ghost">Have someone contact me</button>

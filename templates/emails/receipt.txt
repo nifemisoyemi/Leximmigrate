@@ -3,7 +3,7 @@ Hi {{ user.first_name }},
 Thanks for your purchase — this confirms your {{ payment.package.tier.name }}
 package with LexImmigrate.
 
-Amount charged: {{ payment.package.price_display }}
+Amount charged: {{ payment.amount_display }}
 Date: {{ payment.paid_at|date:"F j, Y" }}
 
 Your case is being set up now, and you can start your guided process right

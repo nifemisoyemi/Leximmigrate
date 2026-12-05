@@ -8,12 +8,15 @@
     <span class="eyebrow">Last step</span>
     <h2>Review and pay.</h2>
     <div class="confirm-card">
-      <div class="name" style="font-family:'Fraunces',serif;font-size:1.5rem;margin-bottom:4px">{{ package.tier.name }}</div>
+      <div class="name" style="font-family:'Source Serif 4',Georgia,serif;font-size:1.5rem;margin-bottom:4px">{{ package.tier.name }}</div>
       <p class="who">{{ package.application_type.name }} ({{ package.application_type.code }})</p>
-      <div class="price">{{ package.price_display }} <span>one-time · non-refundable</span></div>
+      {% if chosen %}
+        <p class="who">Records from: {% for option in chosen %}{{ option.code }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+      {% endif %}
+      <div class="price">{{ total_display }} <span>one-time · non-refundable</span></div>
       <p style="color:var(--muted);font-size:.92rem;margin:10px 0 20px">
         You'll be taken to Stripe, our secure payment processor, to complete your purchase.
-        Government filing fees are separate and paid directly to USCIS later in your process.
+        Government fees, if any, are separate and are paid directly to the government.
       </p>
       <form method="post">
         {% csrf_token %}

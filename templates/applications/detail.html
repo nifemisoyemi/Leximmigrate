@@ -11,8 +11,8 @@
     <h1>{{ app.display_name }}</h1>
     <p class="lead">{{ app.summary }}</p>
     <div class="hero-cta">
-      <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary btn-lg">Start here — it's free</a>
-      <a href="#packages" class="btn btn-ghost btn-lg">See packages</a>
+      <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary btn-lg">Start here</a>
+      <a href="#packages" class="btn btn-ghost btn-lg">{% if packages|length == 1 %}See the price{% else %}See packages{% endif %}</a>
     </div>
     <div class="microtrust"><span class="dot"></span> A few questions, about 2 minutes. No account or payment needed to start.</div>
   </div>
@@ -21,7 +21,7 @@
 <!-- WHO IT IS FOR -->
 {% if app.who_for_list %}
 <section class="band-sky">
-  <div class="wrap">
+  <div class="wrap split">
     <div class="sec-head">
       <span class="eyebrow">Who it's for</span>
       <h2>This is for you if:</h2>
@@ -34,21 +34,21 @@
 {% endif %}
 
 <!-- HOW IT WORKS -->
-<section id="how">
-  <div class="wrap">
+<section id="how" class="band-ink">
+  <div class="wrap split">
     <div class="sec-head">
       <span class="eyebrow">How it works</span>
       <h2>Your journey, step by step.</h2>
       <p>After you choose a package, your online portal walks you through these steps in order. You always know what comes next.</p>
     </div>
-    <ol class="app-steps">
+    <ol class="inc-list">
       {% for step in steps %}
         <li>
-          <span class="app-step-num">{{ forloop.counter }}</span>
+          <span class="inc-num">{{ forloop.counter }}</span>
           <div>
             <h3>{{ step.title }}</h3>
             <p>{{ step.description }}</p>
-            {% if step.requires_attorney_meeting %}<span class="j-tag">Packages with attorney help</span>{% endif %}
+            {% if step.requires_attorney_meeting %}<span class="inc-tag">Packages with attorney help</span>{% endif %}
           </div>
         </li>
       {% endfor %}
@@ -56,13 +56,40 @@
   </div>
 </section>
 
+<!-- FORMS -->
+{% if forms %}
+<section>
+  <div class="wrap split">
+    <div class="sec-head">
+      <span class="eyebrow">The paperwork</span>
+      <h2>The forms involved.</h2>
+      <p>Your portal tells you exactly which forms you need and links you to the current official version.{% if forms|length > 1 %} Most people only need the first one.{% endif %}</p>
+    </div>
+    <ul class="form-rows">
+      {% for form in forms %}
+        <li>
+          <span class="form-code">{{ form.code }}</span>
+          <span class="form-name">{{ form.name }}</span>
+          <span class="form-when">{% if form.group == "main" %}Everyone{% elif form.group == "paper" %}Only if you file by mail{% elif form.group == "after" %}After you file{% else %}Only if it applies{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
 <!-- PACKAGES -->
 <section id="packages" class="band-sky">
   <div class="wrap">
     <div class="sec-head">
       <span class="eyebrow">Packages</span>
+      {% if packages|length == 1 %}
+      <h2>One flat price.</h2>
+      <p>A one-time purchase, non-refundable.</p>
+      {% else %}
       <h2>Choose how much help you want.</h2>
       <p>All packages are one-time purchases and non-refundable. Government filing fees are separate and are paid directly to USCIS.</p>
+      {% endif %}
     </div>
     <div class="tiers{% if packages|length == 4 %} tiers-4{% endif %}">
       {% for package in packages %}
@@ -70,12 +97,23 @@
         <div class="name">{{ package.tier.name }}</div>
         {% if package.display_tagline %}<div class="who">{{ package.display_tagline }}</div>{% endif %}
         <div class="price">{{ package.price_display }} <span>one-time</span></div>
+        {% if app.options.all %}
+          <p class="who" style="margin-top:6px">Starting price. You choose the agencies:</p>
+          <ul class="option-prices">
+            {% for option in app.options.all %}{% if option.is_active %}
+              <li><span>{{ option.name }}</span> <b>{% if option.is_addon %}+{% endif %}{{ option.price_display }}</b></li>
+            {% endif %}{% endfor %}
+            {% if package.all_options_price_cents %}
+              <li><span><strong>All main agencies together</strong></span> <b>{{ package.all_options_price_display }}</b></li>
+            {% endif %}
+          </ul>
+        {% endif %}
         {% include "_package_features.html" %}
         <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-ghost">Start here</a>
       </div>
       {% endfor %}
     </div>
-    <p class="app-packages-note">You pick a package after a short, free eligibility check. We recommend one based on your answers, and the choice is always yours.</p>
+    <p class="app-packages-note">{% if packages|length == 1 %}You buy after a few quick, free questions, so we can make sure this is the right service for you.{% else %}You pick a package after a short, free eligibility check. We recommend one based on your answers, and the choice is always yours.{% endif %}</p>
   </div>
 </section>
 

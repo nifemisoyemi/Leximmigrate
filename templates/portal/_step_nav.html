@@ -1,0 +1,15 @@
+{% comment %}
+  Bottom of every step page: back to the step before, on to the step after.
+  Expects `prev_step` and `next_step` (CaseSteps, either may be empty).
+{% endcomment %}
+<nav class="step-nav" aria-label="Steps">
+  {% if prev_step %}
+    <a href="{% url 'portal:step' prev_step.id %}" class="btn btn-ghost">← Back to step {{ prev_step.number }}: {{ prev_step.template.title }}</a>
+  {% else %}
+    <a href="{% url 'portal:dashboard' %}" class="btn btn-ghost">← Back to your case</a>
+  {% endif %}
+  <span class="spacer"></span>
+  {% if next_step %}
+    <a href="{% url 'portal:step' next_step.id %}" class="btn btn-ghost">Next: step {{ next_step.number }}, {{ next_step.template.title }} →</a>
+  {% endif %}
+</nav>

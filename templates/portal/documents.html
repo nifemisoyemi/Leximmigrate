@@ -3,9 +3,10 @@
 {% block title %}Your documents — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <span class="eyebrow">Documents</span>
+  <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
+  <span class="eyebrow">{% if step_number %}Step {{ step_number }} of {{ step_total }}{% else %}Documents{% endif %}</span>
   <h1 class="app-h1">Your document checklist.</h1>
-  <p class="app-sub">Built from the official USCIS checklist — showing only what applies to you.</p>
+  <p class="app-sub">{% if firm_files %}The few things we need from you, and anything our team has for you.{% else %}Built from the official USCIS checklist — showing only what applies to you.{% endif %}</p>
 
   {% if messages %}{% for message in messages %}
     <div class="checkout-banner">{{ message }}</div>
@@ -14,8 +15,8 @@
   {% if frozen %}
     <div class="doc-frozen">
       <div>
-        <strong>Submitted for attorney review</strong> on {{ case.documents_submitted_at|date:"M j" }}.
-        Your documents are locked while your attorney reviews them — but your next steps are open, so keep going.
+        <strong>{% if firm_files %}Sent to our team{% else %}Submitted for attorney review{% endif %}</strong> on {{ case.documents_submitted_at|date:"M j" }}.
+        {% if firm_files %}Your documents are locked while we check them. We'll email you if we need anything else.{% else %}Your documents are locked while your attorney reviews them — but your next steps are open, so keep going.{% endif %}
       </div>
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="withdraw">
@@ -40,20 +41,44 @@
     </form> 
   {% endif %}
 
+  {% if from_firm %}
+    <h2 class="portal-h2">From our team</h2>
+    <p class="app-sub">Files we prepared or obtained for you. Click a file to open it, then save it somewhere safe.</p>
+    <div class="doc-cat" style="margin-bottom:30px">
+      {% for doc in from_firm %}
+        <div class="doc-row s-approved">
+          <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
+          <span class="doc-status">{{ doc.category.name }} · added {{ doc.uploaded_at|date:"M j" }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
   <div class="doc-progress">
     <div class="pp-label">{{ with_docs_count }} of {{ applicable_count }} applicable sections have documents</div>
     <div class="pp-track"><span style="width:{% widthratio with_docs_count applicable_count 100 %}%"></span></div>
   </div>
+
+  {% if can_edit %}
+    <div class="forms-rules" style="margin-bottom:26px">
+      <h2>Please review this list carefully</h2>
+      <ul>
+        <li><strong>Everyone uploads what is under “Required for everyone”.</strong></li>
+        <li><strong>Then read “Does this apply to you?” and check each one that fits your situation.</strong> Each one you check is added to your list.</li>
+        <li>Upload a clear copy of each document. A photo or scan is fine. Keep your originals.</li>
+      </ul>
+    </div>
+  {% endif %}
 
   <h2 class="portal-h2">Required for everyone</h2>
   {% for entry in required %}
     {% include "portal/_doc_category.html" %}
   {% endfor %}
 
+  {% if can_edit %}
   <h2 class="portal-h2" style="margin-top:34px">Does this apply to you?</h2>
   <p class="app-sub">Check what applies — we've pre-checked what we could tell from your eligibility answers. Checked sections join your checklist below.</p>
 
-  {% if can_edit %}
   <form method="post" class="doc-toggles">
     {% csrf_token %}
     <input type="hidden" name="action" value="toggles">
@@ -68,6 +93,9 @@
   </form>
   {% endif %}
 
+  {% if not can_edit and has_applicable_optional %}
+    <h2 class="portal-h2" style="margin-top:34px">Also on your list</h2>
+  {% endif %}
   {% for entry in optional %}{% if entry.applies %}
     {% include "portal/_doc_category.html" %}
   {% endif %}{% endfor %}
@@ -78,16 +106,18 @@
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="submit">
         {% if review_tier %}
-          <button type="submit" class="btn btn-primary btn-lg">Submit for attorney review</button>
-          <p class="doc-submit-note">Your attorney will review everything before you file. You'll keep access to your next steps while they do.</p>
+          <button type="submit" class="btn btn-primary btn-lg">{% if firm_files %}Send to our team{% else %}Submit for attorney review{% endif %}</button>
+          <p class="doc-submit-note">{% if firm_files %}Our team checks everything, then sends your request for you.{% else %}Your attorney will review everything before you file. You'll keep access to your next steps while they do.{% endif %}</p>
         {% else %}
           <button type="submit" class="btn btn-primary btn-lg">I've gathered everything on my checklist</button>
           <p class="doc-submit-note">You're doing this yourself — confirming here unlocks your next step.</p>
         {% endif %}
       </form>
     {% else %}
-      <p class="doc-submit-note">Once every applicable section has at least one document, you'll be able to {% if review_tier %}submit for attorney review{% else %}confirm your checklist{% endif %} here.</p>
+      <p class="doc-submit-note">Once every applicable section has at least one document, you'll be able to {% if firm_files %}send everything to our team{% elif review_tier %}submit for attorney review{% else %}confirm your checklist{% endif %} here.</p>
     {% endif %}
   </div>
   {% endif %}
+
+  {% include "portal/_step_nav.html" %}
 {% endblock %}

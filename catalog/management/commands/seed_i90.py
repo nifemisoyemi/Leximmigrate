@@ -13,8 +13,12 @@ Packages: I-90 has THREE packages, not four. The Enhanced tier's extra value
 is interview and test preparation, and a green card renewal normally has no
 interview and no test. So there is no I-90 Enhanced package.
 
-PRICES ARE PLACEHOLDERS (for the demo). They are only set when a package is
-first created, so a price changed later in the admin is never overwritten.
+PRICES: DIY $150, Attorney Review $375, Full Service $970 (set by the firm,
+November 2026). A price is only written when a package is first created, so a
+price changed later in the admin is never overwritten. To force the prices in
+this file onto a database that already has the packages, run:
+
+    python manage.py seed_i90 --set-prices
 
 Idempotent: safe to run repeatedly. Everything except prices and the
 questionnaire is updated to match this file. The questionnaire is only seeded
@@ -31,7 +35,7 @@ from catalog.models import (
 CODE = "I-90"
 
 # --- Packages ---------------------------------------------------------------
-# level -> (placeholder price in cents, tagline, features one per line)
+# level -> (price in cents, tagline, features one per line)
 COMMON_FEATURES = (
     "Step-by-step guide to renewing or replacing your green card\n"
     "The latest official forms, explained in plain English\n"
@@ -45,13 +49,13 @@ PACKAGES = {
         "You prepare and file everything yourself",
     ),
     Tier.Level.REVIEW: (
-        35000, "A licensed attorney checks everything before you file",
+        37500, "A licensed attorney checks everything before you file",
         COMMON_FEATURES +
         "A licensed attorney reviews your application and documents before you file\n"
         "1 one-on-one attorney meeting (up to 1 hour)",
     ),
     Tier.Level.FULL_SERVICE: (
-        75000, "Your attorney prepares and files it for you",
+        97000, "Your attorney prepares and files it for you",
         "Your attorney prepares your application for you\n"
         "Your attorney files it with USCIS on your behalf\n"
         "A document checklist built for your situation\n"
@@ -98,20 +102,16 @@ STEPS = [
      "yourself. If you have already started one, you can upload it below so "
      "your attorney can use it."
      "{% else %}"
-     "Form I-90 is the official application for a new green card. You have two "
-     "ways to fill it out:\n\n"
-     "- <strong>Online</strong>, in a free USCIS account. Most people do it this way.\n"
-     "- <strong>On paper</strong>. Download the form, fill it out, and mail it.\n\n"
-     "Either way, fill out a draft first and upload it below. That way "
-     "{% if case.package.tier.includes_document_review %}your attorney can check it "
-     "before anything is sent to the government{% else %}everything is in one place "
-     "when you are ready to file{% endif %}.\n\n"
-     "<strong>Tip:</strong> the form asks why you need a new card. Pick the one "
-     "reason that matches your situation. Your name, date of birth, and A-Number "
-     "must match your current green card exactly, unless you are changing them."
+     "Form I-90 is the official application for a new green card.\n\n"
+     "1. <strong>Download</strong> the blank form below.\n"
+     "2. <strong>Fill it out completely.</strong> The form asks why you need a new "
+     "card. Pick the one reason that matches your situation.\n"
+     "3. <strong>Upload it here.</strong> Do not send it to the government yet. You "
+     "do that later, at the File step.\n\n"
+     "Your name, date of birth, and A-Number must match your current green "
+     "card exactly, unless you are changing them."
      "{% endif %}",
-     [("Form I-90: official form and instructions", "https://www.uscis.gov/i-90"),
-      ("Start Form I-90 online with a free USCIS account", "https://myaccount.uscis.gov/")]),
+     []),
 
     (3, "Gather your documents",
      "Upload the few documents that go with your application.",
@@ -139,21 +139,16 @@ STEPS = [
      "to send anything yourself. This step is marked complete once it has been "
      "filed."
      "{% else %}"
-     "Your <strong>filing packet</strong> has everything you prepared, plus a "
-     "step-by-step guide for sending it to USCIS. Open it from the menu on the "
-     "left.\n\n"
-     "- <strong>Online:</strong> sign in to your USCIS account, enter your answers "
-     "from your draft, upload your documents, and pay the government's filing fee.\n"
-     "- <strong>By mail:</strong> print and sign your form, add copies of your "
-     "documents, and mail one envelope. You must file by mail if you are asking "
-     "for a fee waiver.\n\n"
-     "The filing fee is paid to the government. It is separate from your "
-     "LexImmigrate package. When you have filed, come back and mark this step "
-     "complete."
+     "<strong>You're ready to file.</strong> Everything you prepared is in your "
+     "<strong>Filing packet</strong>, in the menu on the left.\n\n"
+     "1. Open your Filing packet and choose <strong>How to file</strong>. It walks "
+     "you through every step, including how to create your free USCIS account.\n"
+     "2. File your application.\n"
+     "3. Come back here and mark this step complete.\n\n"
+     "The government's filing fee is paid directly to USCIS. It is separate "
+     "from what you paid LexImmigrate."
      "{% endif %}",
-     [("Form I-90: official form and instructions", "https://www.uscis.gov/i-90"),
-      ("File online with a free USCIS account", "https://myaccount.uscis.gov/"),
-      ("Check the current filing fee", "https://www.uscis.gov/forms/filing-fees")]),
+     [("Check the current filing fee", "https://www.uscis.gov/forms/filing-fees")]),
 
     (6, "Track your case",
      "Keep your receipt notice and watch for updates from USCIS.",
@@ -224,9 +219,8 @@ CATEGORIES = [
 
     # --- Forms (shown on the Application step, not the Documents page) -----
     (10, "Completed Form I-90 (your application draft)", True, False,
-     "Your filled-out Form I-90, saved as a PDF, not yet sent to USCIS. "
-     "Download the official form from the link on this step, fill it out "
-     "completely, and upload the draft here.",
+     "Your green card application. Fill it out completely, save it as a "
+     "PDF, and upload it here. Do not send it to the government yet.",
      True, "https://www.uscis.gov/i-90", "I-90"),
 
     (11, "Form I-912: request for a fee waiver", False, False,
@@ -239,14 +233,16 @@ CATEGORIES = [
 # --- Forms library --------------------------------------------------------------
 G = OfficialForm.Group
 FORMS = [
-    # (order, group, code, name, summary, who_needs, tip, url)
+    # (order, group, code, name, summary, who_needs, tip, url, pdf_url)
+    # url = the form's page on uscis.gov; pdf_url = the blank form itself.
     (1, G.MAIN, "I-90", "Application to Replace Permanent Resident Card",
      "This is the application for a new green card. It asks who you are and "
      "why you need a new card.",
      "Everyone renewing or replacing a 10-year green card.",
      "You can fill it out online in a free USCIS account, or print it and mail "
      "it. If you are asking for a fee waiver, you must file on paper by mail.",
-     "https://www.uscis.gov/i-90"),
+     "https://www.uscis.gov/i-90",
+     "https://www.uscis.gov/sites/default/files/document/forms/i-90.pdf"),
 
     (2, G.SITUATIONAL, "I-912", "Request for Fee Waiver",
      "Asks USCIS to let you apply without paying the filing fee.",
@@ -254,7 +250,8 @@ FORMS = [
      "income or because they receive certain public benefits.",
      "It must be mailed together with a paper Form I-90. It cannot be filed "
      "online, and it cannot be sent later on its own. Remember to sign it.",
-     "https://www.uscis.gov/i-912"),
+     "https://www.uscis.gov/i-912",
+     "https://www.uscis.gov/sites/default/files/document/forms/i-912.pdf"),
 
     (3, G.PAPER, "G-1450", "Authorization for Credit Card Transactions",
      "Lets you pay the filing fee by credit card when you mail your "
@@ -263,7 +260,8 @@ FORMS = [
      "from a U.S. bank.",
      "Put it on top of your application. If you file online, you pay inside "
      "your USCIS account and do not need this form.",
-     "https://www.uscis.gov/g-1450"),
+     "https://www.uscis.gov/g-1450",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1450.pdf"),
 
     (4, G.PAPER, "G-1650", "Authorization for ACH Transactions",
      "Lets you pay the filing fee straight from a U.S. bank account when you "
@@ -272,7 +270,8 @@ FORMS = [
      "instead of a card.",
      "If you file online, you pay inside your USCIS account and do not need "
      "this form.",
-     "https://www.uscis.gov/g-1650"),
+     "https://www.uscis.gov/g-1650",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1650.pdf"),
 
     (5, G.PAPER, "G-1145", "e-Notification of Application/Petition Acceptance",
      "Asks USCIS to send you a text message or email when they receive your "
@@ -280,6 +279,7 @@ FORMS = [
      "Optional. Helpful for anyone filing on paper who wants to know the "
      "application arrived.",
      "Clip it to the front of the first page of your application.",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1145.pdf",
      "https://www.uscis.gov/sites/default/files/document/forms/g-1145.pdf"),
 
     (6, G.AFTER, "AR-11", "Change of Address",
@@ -287,12 +287,19 @@ FORMS = [
      "Anyone who moves while their application is waiting.",
      "Do this as soon as you move. Your new card is mailed to the address "
      "USCIS has for you. The fastest way is to change your address online.",
-     "https://www.uscis.gov/addresschange"),
+     "https://www.uscis.gov/addresschange",
+     ""),
 ]
 
 
 class Command(BaseCommand):
     help = "Seed the I-90 application: packages, steps, documents, forms and questions."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--set-prices", action="store_true",
+            help="Overwrite existing package prices with the prices in this file.",
+        )
 
     def handle(self, *args, **options):
         tiers = {t.level: t for t in Tier.objects.all()}
@@ -338,7 +345,9 @@ class Command(BaseCommand):
             )
             package.tagline = tagline
             package.features = features
-            package.save(update_fields=["tagline", "features"])
+            if options["set_prices"]:
+                package.price_cents = price
+            package.save(update_fields=["tagline", "features", "price_cents"])
             self.stdout.write(("Created " if created else "Updated ")
                               + f"package: {CODE} {tiers[level].name} ({package.price_display})")
 
@@ -369,11 +378,11 @@ class Command(BaseCommand):
         self.stdout.write(f"Seeded {len(CATEGORIES)} document categories.")
 
         # --- Forms library -----------------------------------------------------
-        for order, group, code, name, summary, who_needs, tip, url in FORMS:
+        for order, group, code, name, summary, who_needs, tip, url, pdf_url in FORMS:
             OfficialForm.objects.update_or_create(
                 application_type=app, code=code,
                 defaults=dict(order=order, group=group, name=name, summary=summary,
-                              who_needs=who_needs, tip=tip, url=url),
+                              who_needs=who_needs, tip=tip, url=url, pdf_url=pdf_url),
             )
         self.stdout.write(f"Seeded {len(FORMS)} official forms.")
 

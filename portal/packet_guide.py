@@ -208,9 +208,17 @@ UNZIP_STEP = (
 
 ONLINE_STEPS = [
     UNZIP_STEP,
-    ("Sign in to your USCIS account",
-     "Go to <b>my.uscis.gov</b>. Sign in, or create a free account if you do not have "
-     "one. Use an email address you check often, because USCIS will send updates there."),
+    ("Create your USCIS account",
+     "USCIS is the government agency that receives your application. You file through "
+     "a free account on its website. To create one:<br/><br/>"
+     "&bull;&nbsp; Go to <b>my.uscis.gov</b> and choose <b>Create account</b>.<br/>"
+     "&bull;&nbsp; Enter an email address you check often. USCIS sends its updates there.<br/>"
+     "&bull;&nbsp; Open the email USCIS sends you and click the link inside to confirm.<br/>"
+     "&bull;&nbsp; Choose a password, and choose how you want to receive your login codes "
+     "(by text message, by email, or in an app).<br/>"
+     "&bull;&nbsp; When it asks what kind of account you need, choose the one for an "
+     "<b>applicant</b>, not a legal representative.<br/><br/>"
+     "Already have a USCIS account? Sign in with it instead of making a new one."),
     ("Start Form {form} online",
      "In your USCIS account, choose the option to file a form online and pick "
      "<b>Form {form}, {form_name}</b>."),
@@ -455,8 +463,8 @@ def build_guide_pdf(case, entries=None):
             "walk you through it.", HONEY_SOFT, HONEY_DEEP))
     else:
         story.append(_callout(
-            "<b>The short version:</b> most people file <b>online</b>. You will sign in "
-            "to a free USCIS account, type in the answers from your %s draft, upload "
+            "<b>The short version:</b> most people file <b>online</b>. You will create "
+            "a free USCIS account, type in the answers from your %s draft, upload "
             "your documents, and pay the government's filing fee. The steps below walk "
             "you through it. If you would rather file by mail, those steps are in this "
             "guide too." % form, HONEY_SOFT, HONEY_DEEP))

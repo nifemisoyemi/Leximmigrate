@@ -131,6 +131,14 @@ STORAGES = {
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# When running "python manage.py test", serve static files by their plain names,
+# so tests never depend on a "collectstatic" run. Real servers are unaffected.
+import sys
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    }
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"      # local only; DO Spaces takes over in Milestone 2
 

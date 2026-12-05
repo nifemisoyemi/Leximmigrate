@@ -5,7 +5,7 @@
 {% block portal %}
   <span class="eyebrow">Forms</span>
   <h1 class="app-h1">Every form you might need, in one place.</h1>
-  <p class="app-sub">These are the official U.S. government forms for your application. Each button takes you to the form on the USCIS website.</p>
+  <p class="app-sub">These are the official U.S. government forms for your application. Each button downloads the blank form straight from the government, so it is always the current version.</p>
 
   {% if represented %}
     <div class="step-note" style="margin:0 0 26px">Your attorney prepares and files these forms for you. This page is here so you can see what is being filed on your behalf.</div>
@@ -15,7 +15,7 @@
     <h2>Before you download anything</h2>
     <ul>
       <li><strong>Most people only need the first form{% if case.application_type.main_form_code %}, the {{ case.application_type.main_form_code }}{% endif %}.</strong> The others are for special situations. Each one says who it is for.</li>
-      <li><strong>Download each form right before you fill it out.</strong> USCIS updates its forms and will send back an old version.</li>
+      <li><strong>Download each form right before you fill it out.</strong> The government updates its forms and will send back an old version.</li>
       <li><strong>The forms are free.</strong> Never pay a website for a blank form.</li>
     </ul>
   </div>
@@ -30,7 +30,14 @@
           <p>{{ form.summary }}</p>
           <p class="form-who"><strong>Who needs it:</strong> {{ form.who_needs }}</p>
           {% if form.tip %}<p class="form-tip"><strong>Good to know:</strong> {{ form.tip }}</p>{% endif %}
-          <a class="btn btn-ghost btn-sm" href="{{ form.url }}" target="_blank" rel="noopener">Get Form {{ form.code }} from USCIS ↗</a>
+          <div class="form-actions">
+            {% if form.pdf_url %}
+              <a class="btn btn-primary btn-sm" href="{{ form.pdf_url }}" target="_blank" rel="noopener">Download Form {{ form.code }}</a>
+              {% if form.url != form.pdf_url %}<a class="form-more" href="{{ form.url }}" target="_blank" rel="noopener">Instructions on the USCIS website ↗</a>{% endif %}
+            {% else %}
+              <a class="btn btn-primary btn-sm" href="{{ form.url }}" target="_blank" rel="noopener">Do this online at USCIS ↗</a>
+            {% endif %}
+          </div>
         </div>
       </article>
     {% endfor %}
@@ -40,7 +47,7 @@
 
   {% if not represented %}
     <div class="step-note" style="margin-top:30px">
-      Finished filling out your {{ case.application_type.main_form_code|default:"application" }}? Upload it on the <a href="{% url 'portal:application' %}"><strong>Application</strong></a> page so it becomes part of your filing packet.
+      Finished filling out your {{ case.application_type.main_form_code|default:"application" }}? Upload it on the <a href="{% url 'portal:application' %}"><strong>Fill out your application</strong></a> step so it becomes part of your filing packet.
     </div>
   {% endif %}
 {% endblock %}

@@ -21,7 +21,8 @@ from catalog.models import ApplicationType, OfficialForm
 G = OfficialForm.Group
 
 FORMS = [
-    # (order, group, code, name, summary, who_needs, tip, url)
+    # (order, group, code, name, summary, who_needs, tip, url, pdf_url)
+    # url = the form's page on uscis.gov; pdf_url = the blank form itself.
     (1, G.MAIN, "N-400", "Application for Naturalization",
      "This is your citizenship application. It asks about you, your family, "
      "your work, your trips outside the U.S., and your history.",
@@ -30,7 +31,8 @@ FORMS = [
      "it. If you are asking for a fee waiver or a reduced fee, you must file "
      "on paper by mail. Asking for a reduced fee is Part 10 of the N-400 "
      "itself, so there is no separate form for it.",
-     "https://www.uscis.gov/n-400"),
+     "https://www.uscis.gov/n-400",
+     "https://www.uscis.gov/sites/default/files/document/forms/n-400.pdf"),
 
     (2, G.SITUATIONAL, "I-912", "Request for Fee Waiver",
      "Asks USCIS to let you apply without paying the filing fee.",
@@ -38,7 +40,8 @@ FORMS = [
      "income or because they receive certain public benefits.",
      "It must be mailed together with a paper N-400. It cannot be filed "
      "online, and it cannot be sent later on its own. Remember to sign it.",
-     "https://www.uscis.gov/i-912"),
+     "https://www.uscis.gov/i-912",
+     "https://www.uscis.gov/sites/default/files/document/forms/i-912.pdf"),
 
     (3, G.SITUATIONAL, "N-648", "Medical Certification for Disability Exceptions",
      "Asks USCIS to excuse you from the English test, the civics test, or "
@@ -48,7 +51,8 @@ FORMS = [
      "out for you. You do not fill it out yourself.",
      "Send it in with your N-400. The medical professional must sign it "
      "within the 6 months before you file.",
-     "https://www.uscis.gov/n-648"),
+     "https://www.uscis.gov/n-648",
+     "https://www.uscis.gov/sites/default/files/document/forms/n-648.pdf"),
 
     (4, G.SITUATIONAL, "N-426", "Request for Certification of Military or Naval Service",
      "Asks the military to confirm your service record for USCIS.",
@@ -56,7 +60,8 @@ FORMS = [
      "If you are serving now, your commanding officer must certify it. A "
      "recruiter cannot. If you have left the military, a copy of your DD-214 "
      "may be enough. The form's page explains when.",
-     "https://www.uscis.gov/n-426"),
+     "https://www.uscis.gov/n-426",
+     "https://www.uscis.gov/sites/default/files/document/forms/n-426.pdf"),
 
     (5, G.PAPER, "G-1450", "Authorization for Credit Card Transactions",
      "Lets you pay the filing fee by credit card when you mail your "
@@ -65,7 +70,8 @@ FORMS = [
      "from a U.S. bank.",
      "Put it on top of your application. If you file online, you pay inside "
      "your USCIS account and do not need this form.",
-     "https://www.uscis.gov/g-1450"),
+     "https://www.uscis.gov/g-1450",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1450.pdf"),
 
     (6, G.PAPER, "G-1650", "Authorization for ACH Transactions",
      "Lets you pay the filing fee straight from a U.S. bank account when you "
@@ -74,7 +80,8 @@ FORMS = [
      "instead of a card.",
      "If you file online, you pay inside your USCIS account and do not need "
      "this form.",
-     "https://www.uscis.gov/g-1650"),
+     "https://www.uscis.gov/g-1650",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1650.pdf"),
 
     (7, G.PAPER, "G-1145", "e-Notification of Application/Petition Acceptance",
      "Asks USCIS to send you a text message or email when they receive your "
@@ -82,6 +89,7 @@ FORMS = [
      "Optional. Helpful for anyone filing on paper who wants to know the "
      "application arrived.",
      "Clip it to the front of the first page of your application.",
+     "https://www.uscis.gov/sites/default/files/document/forms/g-1145.pdf",
      "https://www.uscis.gov/sites/default/files/document/forms/g-1145.pdf"),
 
     (8, G.AFTER, "AR-11", "Change of Address",
@@ -90,7 +98,8 @@ FORMS = [
      "Do this as soon as you move. USCIS mails your interview and oath "
      "ceremony notices, and a missed notice can get your application denied. "
      "The fastest way is to change your address online.",
-     "https://www.uscis.gov/addresschange"),
+     "https://www.uscis.gov/addresschange",
+     ""),
 
     (9, G.AFTER, "N-336", "Request for a Hearing on a Decision in Naturalization Proceedings",
      "If USCIS denies your application and you believe that was a mistake, "
@@ -98,7 +107,8 @@ FORMS = [
      "Only people whose N-400 was denied.",
      "There is a deadline. It is printed on your denial letter. Talking to an "
      "attorney before you file this is a good idea.",
-     "https://www.uscis.gov/n-336"),
+     "https://www.uscis.gov/n-336",
+     "https://www.uscis.gov/sites/default/files/document/forms/n-336.pdf"),
 ]
 
 
@@ -111,11 +121,11 @@ class Command(BaseCommand):
             self.stderr.write("N-400 application type not found — run seed_catalog first.")
             return
 
-        for order, group, code, name, summary, who_needs, tip, url in FORMS:
+        for order, group, code, name, summary, who_needs, tip, url, pdf_url in FORMS:
             obj, created = OfficialForm.objects.update_or_create(
                 application_type=app, code=code,
                 defaults=dict(order=order, group=group, name=name, summary=summary,
-                              who_needs=who_needs, tip=tip, url=url),
+                              who_needs=who_needs, tip=tip, url=url, pdf_url=pdf_url),
             )
             self.stdout.write(("Created " if created else "Updated ") + f"{order}. {code}")
 

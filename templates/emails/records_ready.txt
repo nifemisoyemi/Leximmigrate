@@ -1,0 +1,10 @@
+Hi {{ user.first_name }},
+
+A new file from our team is ready for you:
+
+"{{ document.category.name }}"
+
+Log in to your portal and open the Documents page. You will find it under
+"From our team", where you can view and download it.
+
+— The LexImmigrate team

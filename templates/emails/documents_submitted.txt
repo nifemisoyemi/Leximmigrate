@@ -1,7 +1,7 @@
 Hi {{ user.first_name }},
 
 We've received your documents for {{ case.package.tier.name }} review.
-A licensed attorney will look over everything before you file — you don't
+A licensed attorney will look over everything before anything is filed — you don't
 need to do anything else right now, and you can keep working on your other
 steps in the meantime.
 

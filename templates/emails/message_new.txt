@@ -1,0 +1,9 @@
+Hi {{ user.first_name }},
+
+You have a new message about your case:
+
+"{{ message.subject }}"
+
+To read it, log in to your portal and open Messages.
+
+— The LexImmigrate team

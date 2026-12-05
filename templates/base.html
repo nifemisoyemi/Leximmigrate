@@ -7,30 +7,29 @@
 <title>{% block title %}LexImmigrate — U.S. immigration, made clear{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,350..600&family=Montserrat:wght@300;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
 
 <header>
   <div class="wrap nav">
-    <a class="logo" href="{% url 'home' %}">Lex<b>Immigrate</b></a>
+    <a class="logo" href="{% url 'home' %}"><img src="{% static 'img/logo-mark.png' %}" alt=""><span>Lex<b>Immigrate</b></span></a>
     <nav class="nav-links" aria-label="Primary">
       <a href="{% url 'home' %}#how">How it works</a>
       <a href="{% url 'applications' %}">Applications</a>
-      <a href="{% url 'checkout:packages' %}">Packages</a>
       <a href="{% url 'faq' %}">FAQs</a>
     </nav>
     <div class="nav-right">
       {% if user.is_authenticated %}
-        <a href="{% url 'accounts:home' %}" style="font-weight:600">My case</a>
+        <a class="lang" href="{% url 'accounts:home' %}">My case</a>
         <a class="lang" href="#" aria-label="Cambiar a Español">Español</a>
         <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}
           <button type="submit" class="lang" style="cursor:pointer;font-family:inherit">Log out</button>
         </form>
       {% else %}
         <a class="lang" href="#" aria-label="Cambiar a Español">Español</a>
-        <a href="{% url 'login' %}" style="font-weight:600">Log in</a>
+        <a class="lang" href="{% url 'login' %}">Log in</a>
       {% endif %}
       <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-sm">Start here</a>
     </div>
@@ -46,7 +45,7 @@
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <div class="logo" style="margin-bottom:12px">Lex<b>Immigrate</b></div>
+        <div class="logo" style="margin-bottom:12px"><span>Lex<b>Immigrate</b></span></div>
         <p style="max-width:32ch">Guided U.S. immigration, with as much attorney support as you want.</p>
         <p style="margin-top:12px;font-size:.86rem;color:#8ea3b2">YSL Immigration Lawyers · Austin &amp; Laredo, TX</p>
       </div>
@@ -55,7 +54,6 @@
         <ul>
           <li><a href="{% url 'home' %}#how">How it works</a></li>
           <li><a href="{% url 'applications' %}">Applications</a></li>
-          <li><a href="{% url 'home' %}#packages">Packages</a></li>
           <li><a href="{% url 'faq' %}">FAQs</a></li>
           <li><a href="#">Español</a></li>
         </ul>
@@ -89,6 +87,23 @@
   document.querySelector('.menu-btn').addEventListener('click', function () {
     document.querySelector('.nav').classList.toggle('open');
   });
+
+  // Gentle fade-in as sections scroll into view. Skipped entirely for people
+  // who ask their device to reduce motion, and if the browser is too old.
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var items = document.querySelectorAll(
+      'main section .sec-head, .tier, .apptype, .svc-card, .inc-list li, .form-rows li, .steps3 > *, .bio, .quote, .faq-item');
+    if (!items.length) return;
+    document.documentElement.classList.add('reveal-on');
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add('in'); seen.unobserve(entry.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el) { el.classList.add('reveal'); seen.observe(el); });
+  })();
 </script>
 
 </body>

@@ -27,7 +27,7 @@
     </p>
   {% else %}
     <div class="step-card">
-      <p>Your DIY package doesn't include attorney meetings — you're set up to handle your application on your own, with our step-by-step guidance.</p>
+      <p>{% if case.application_type.firm_files %}Your package doesn't include attorney meetings. Our team handles your request for you.{% else %}Your DIY package doesn't include attorney meetings — you're set up to handle your application on your own, with our step-by-step guidance.{% endif %}</p>
       <p style="margin-top:10px">If you'd like to add attorney time to your case, reach out through <a href="{% url 'portal:help' %}">Get Help</a>.</p>
     </div>
   {% endif %}
