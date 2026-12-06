@@ -1,0 +1,82 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}All steps complete — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <div class="finish{% if case.outcome == 'approved' and not changing %} finish-approved{% endif %}">
+  {% if asks_decision and not case.outcome or changing %}
+    <span class="eyebrow">Every step is complete</span>
+    <h1 class="app-h1">You made it to the end, {{ case.client.first_name }}.</h1>
+    <p class="app-sub">One last question, if you would like to share: what did the government decide?</p>
+    <form method="post" class="finish-choices">{% csrf_token %}
+      <button type="submit" name="outcome" value="approved" class="finish-choice"><b>Approved</b><span>My application was approved.</span></button>
+      <button type="submit" name="outcome" value="waiting" class="finish-choice"><b>Still waiting</b><span>I have not received a decision yet.</span></button>
+      <button type="submit" name="outcome" value="denied" class="finish-choice"><b>Not approved</b><span>My application was not approved.</span></button>
+    </form>
+    <p class="study-small">Your answer is private. We use it only to understand how our clients are doing. <a href="{% url 'portal:dashboard' %}">Skip this</a></p>
+
+  {% elif case.outcome == "approved" %}
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <span class="eyebrow">Approved</span>
+    <h1 class="finish-big">Congratulations, {{ case.client.first_name }}.</h1>
+    <p class="finish-lead">Your {{ case.application_type.journey_label|default:"application" }} is approved. You did the work, step by step, and it paid off. All of us at LexImmigrate are glad we could be part of it.</p>
+    <div class="finish-actions">
+      <a href="{% url 'portal:dashboard' %}" class="btn btn-primary">Back to your case</a>
+      <a href="{% url 'quiz:start' %}" class="btn btn-ghost">Start another service</a>
+    </div>
+
+  {% elif case.outcome == "waiting" %}
+    <span class="eyebrow">Every step is complete</span>
+    <h1 class="app-h1">You have done everything on your side.</h1>
+    <p class="finish-lead">Waiting is the hardest part. Keep checking your case status, and come back to tell us when you hear.</p>
+    <div class="finish-actions">
+      <a href="{% url 'portal:finish' %}?change=1" class="btn btn-primary">I have my decision</a>
+      <a href="{% url 'portal:dashboard' %}" class="btn btn-ghost">Back to your case</a>
+    </div>
+
+  {% elif case.outcome == "denied" %}
+    <span class="eyebrow">Thank you for telling us</span>
+    <h1 class="app-h1">We are sorry to hear that.</h1>
+    <p class="finish-lead">A decision like this is not always the end. There may be options, and an attorney can explain them. Reach out and a member of our team will follow up with you.</p>
+    <div class="finish-actions">
+      <a href="{% url 'portal:help' %}" class="btn btn-primary">Get help</a>
+      <a href="{% url 'portal:dashboard' %}" class="btn btn-ghost">Back to your case</a>
+    </div>
+
+  {% else %}
+    <span class="eyebrow">Every step is complete</span>
+    <h1 class="app-h1">You are all done, {{ case.client.first_name }}.</h1>
+    <p class="finish-lead">Everything for your {{ case.application_type.journey_label|default:"request" }} is complete. Your files stay here whenever you need them.</p>
+    <div class="finish-actions"><a href="{% url 'portal:dashboard' %}" class="btn btn-primary">Back to your case</a></div>
+  {% endif %}
+  </div>
+
+  {% if case.outcome == "approved" and not changing %}
+  <script>
+  (function () {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var canvas = document.getElementById('confetti'); if (!canvas) return;
+    var ctx = canvas.getContext('2d'), w, h, pieces = [], colors = ['#0b243f', '#b6985b', '#c4d3e1', '#d9c38c', '#ffffff'];
+    function size() { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; }
+    size(); window.addEventListener('resize', size);
+    for (var i = 0; i < 140; i++) pieces.push({
+      x: Math.random() * w, y: -20 - Math.random() * h * 0.6, s: 5 + Math.random() * 6,
+      vy: 2 + Math.random() * 3, vx: -1 + Math.random() * 2, r: Math.random() * 6.28, vr: -0.1 + Math.random() * 0.2,
+      c: colors[i % colors.length]
+    });
+    var started = Date.now();
+    (function frame() {
+      var age = Date.now() - started;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = age > 3500 ? Math.max(0, 1 - (age - 3500) / 1500) : 1;
+      pieces.forEach(function (p) {
+        p.x += p.vx; p.y += p.vy; p.r += p.vr;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
+        ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+      });
+      if (age < 5000) requestAnimationFrame(frame); else canvas.remove();
+    })();
+  })();
+  </script>
+  {% endif %}
+{% endblock %}

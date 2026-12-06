@@ -1,0 +1,73 @@
+{% extends "staff/base_staff.html" %}
+
+{% block staff %}
+  <span class="eyebrow">Cases</span>
+  <h1 class="app-h1">What needs you today.</h1>
+
+  <div class="staff-counts">
+    <div><b>{{ to_review|length }}</b><span>waiting for review</span></div>
+    <div><b>{{ our_turn|length }}</b><span>waiting on our team</span></div>
+    <div><b>{{ with_client|length }}</b><span>sent back to the client</span></div>
+    <div><b>{{ total }}</b><span>cases in all</span></div>
+  </div>
+
+  <h2 class="study-h2">Waiting for review</h2>
+  {% if to_review %}
+  <div class="staff-list">
+    {% for case in to_review %}
+    <a class="staff-row" href="{% url 'staff:case' case.id %}">
+      <div><strong>{{ case.client.first_name }} {{ case.client.last_name }}</strong><span>{{ case.client.email }}</span></div>
+      <div><strong>{{ case.application_type.display_name }}</strong><span>{{ case.package.tier.name }}</span></div>
+      <div><strong>{{ case.doc_count }} file{{ case.doc_count|pluralize }}</strong><span>submitted {{ case.documents_submitted_at|timesince }} ago</span></div>
+      <span class="btn btn-primary btn-sm">Review</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="staff-empty">Nothing is waiting for review.</p>{% endif %}
+
+  <h2 class="study-h2">Waiting on our team</h2>
+  {% if our_turn %}
+  <div class="staff-list">
+    {% for case in our_turn %}
+    <a class="staff-row" href="{% url 'staff:case' case.id %}">
+      <div><strong>{{ case.client.first_name }} {{ case.client.last_name }}</strong><span>{{ case.client.email }}</span></div>
+      <div><strong>{{ case.application_type.display_name }}</strong><span>{{ case.package.tier.name }}</span></div>
+      <div><strong>{{ case.firm_step.template.title }}</strong><span>our step to do</span></div>
+      <span class="btn btn-ghost btn-sm">Open</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="staff-empty">No steps are waiting on our team.</p>{% endif %}
+
+  {% if with_client %}
+  <h2 class="study-h2">Sent back, waiting on the client</h2>
+  <div class="staff-list">
+    {% for case in with_client %}
+    <a class="staff-row" href="{% url 'staff:case' case.id %}">
+      <div><strong>{{ case.client.first_name }} {{ case.client.last_name }}</strong><span>{{ case.client.email }}</span></div>
+      <div><strong>{{ case.application_type.display_name }}</strong><span>{{ case.package.tier.name }}</span></div>
+      <div><strong>Changes requested</strong><span>client is fixing documents</span></div>
+      <span class="btn btn-ghost btn-sm">Open</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h2 class="study-h2">All cases</h2>
+  <form method="get" class="staff-search">
+    <input type="search" name="q" value="{{ query }}" placeholder="Search by name or email">
+    <button type="submit" class="btn btn-ghost btn-sm">Search</button>
+    {% if query %}<a href="{% url 'staff:queue' %}" class="linklike">Clear</a>{% endif %}
+  </form>
+  <div class="staff-list">
+    {% for case in everyone %}
+    <a class="staff-row" href="{% url 'staff:case' case.id %}">
+      <div><strong>{{ case.client.first_name }} {{ case.client.last_name }}</strong><span>{{ case.client.email }}</span></div>
+      <div><strong>{{ case.application_type.display_name }}</strong><span>{{ case.package.tier.name }}</span></div>
+      <div><strong>{{ case.get_status_display }}</strong><span>started {{ case.created_at|date:"M j, Y" }}{% if case.outcome %} · decision: {{ case.get_outcome_display }}{% endif %}</span></div>
+      <span class="svc-go" aria-hidden="true">→</span>
+    </a>
+    {% empty %}<p class="staff-empty">No cases found.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

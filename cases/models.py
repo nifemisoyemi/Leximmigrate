@@ -70,6 +70,16 @@ class Case(models.Model):
     # When the client closed the welcome introduction (empty = show it).
     welcomed_at = models.DateTimeField(null=True, blank=True)
 
+    # What the client told us the government decided, once every step is done.
+    # Optional: they can skip the question. Used only for the firm's own numbers.
+    class Outcome(models.TextChoices):
+        APPROVED = "approved", "Approved"
+        WAITING = "waiting", "Still waiting for a decision"
+        DENIED = "denied", "Not approved"
+
+    outcome = models.CharField(max_length=10, choices=Outcome.choices, blank=True)
+    outcome_reported_at = models.DateTimeField(null=True, blank=True)
+
     # Choices made at checkout, for applications that have them (e.g. which
     # agencies a records request goes to).
     options = models.ManyToManyField("catalog.ServiceOption", blank=True, related_name="cases")

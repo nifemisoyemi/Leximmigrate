@@ -125,9 +125,8 @@ def pass_review(case, reviewer=None):
                 s.status = CaseStep.Status.AVAILABLE
                 s.save(update_fields=["status"])
             break
-    send_review_passed(case)
-    if packet_ready(case):
-        send_packet_ready(case)
+    # One notice, not two: "approved" also says the filing packet is ready.
+    send_review_passed(case, packet_ready=packet_ready(case))
 
 
 def return_for_changes(case):

@@ -2,71 +2,82 @@
 
 {% block title %}{{ step.template.title }} — LexImmigrate{% endblock %}
 
+{% load step_text %}
 {% block portal %}
   <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
   <span class="eyebrow">Step {{ step_number }} of {{ step_total }}</span>
   <h1 class="app-h1">{{ step.template.title }}</h1>
 
-  <div class="step-card">
-    <div class="step-body">{{ rendered_body|linebreaks }}</div>
+  <div class="step-page">
+    <div class="step-main">
+      <div class="step-body">{{ rendered_body|step_html }}</div>
 
-    {% if step.template.is_document_gate %}
-      <div class="step-note">
-        Your document checklist lives on the <a href="{% url 'portal:documents' %}">Documents</a> page — head there to get started.
-      </div>
-    {% endif %}
-    
-    {% if step.template.requires_review_to_unlock and packet_ready %}
-      <a href="{% url 'portal:packet' %}" class="btn btn-primary" style="margin-top:18px">Open my filing packet</a>
-    {% endif %}
+      {% if step.template.is_document_gate %}
+        <div class="step-note">
+          Your document checklist lives on the <a href="{% url 'portal:documents' %}">Documents</a> page. Head there to get started.
+        </div>
+      {% endif %}
 
-    {% if is_study_step %}
-      <div class="step-links">
-        {% if has_study_program %}<a href="{% url 'study:home' %}" class="btn btn-primary">Open my study program</a>{% endif %}
-        <a href="{% url 'portal:resources' %}" class="btn btn-ghost">Official study materials</a>
-      </div>
-    {% endif %}
+      {% if step.template.requires_attorney_meeting %}
+        {% if upcoming %}
+          <div class="step-note"><strong>You are booked:</strong> {{ upcoming.0.when|date:"l, F j" }} at {{ upcoming.0.when|date:"g:i A" }}.{% if upcoming.0.manage_url %} <a href="{{ upcoming.0.manage_url }}" target="_blank" rel="noopener">Reschedule or cancel</a>{% endif %}</div>
+        {% else %}
+        <div class="step-note">Pick a time below, then confirm with the button once you've booked.</div>
+        {% endif %}
+        <div class="acuity-wrap" style="margin-top:16px">
+          <iframe src="https://app.acuityscheduling.com/schedule.php?owner={{ acuity_owner_id }}&ref=leximmigrate_step{% if acuity_prefill %}&{{ acuity_prefill }}{% endif %}"
+            title="Schedule an appointment with your attorney" width="100%" height="760" frameborder="0" allow="payment"></iframe>
+        </div>
+        <script src="https://embed.acuityscheduling.com/js/embed.js" type="text/javascript"></script>
+      {% endif %}
 
-    {% if step.template.requires_attorney_meeting %}
-      <div class="step-note">Pick a time below, then confirm with the button once you've booked.</div>
-      <div class="acuity-wrap" style="margin-top:16px">
-        <iframe src="https://app.acuityscheduling.com/schedule.php?owner={{ acuity_owner_id }}&ref=leximmigrate_step"
-          title="Schedule an appointment with your attorney" width="100%" height="760" frameborder="0" allow="payment"></iframe>
-      </div>
-      <script src="https://embed.acuityscheduling.com/js/embed.js" type="text/javascript"></script>
-    {% endif %}
-
-    {% if firm_step and step.status != "complete" %}
-      <div class="step-note">Our team does this step for you. You don't need to do anything here. We'll email you as soon as it's done.</div>
-    {% endif %}
-
-    {% if can_self_complete %}
-    <form method="post" style="margin-top:22px">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="complete">
-      <button type="submit" class="btn btn-primary btn-lg">
-        {% if step.template.requires_attorney_meeting %}I've booked my meeting with my attorney{% else %}Mark this step complete{% endif %}
-      </button>
-    </form>
-    {% elif can_uncomplete %}
-    <form method="post" style="margin-top:22px">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="uncomplete">
-      <button type="submit" class="btn btn-ghost">Mark as not complete</button>
-    </form>
-    {% endif %}
-  </div>
-
-  {% if step.template.resource_cards.all and not is_study_step %}
-    <h2 class="portal-h2" style="margin-top:30px">Helpful links</h2>
-    <div class="resource-cards">
-      {% for card in step.template.resource_cards.all %}
-        <a class="resource-card" href="{{ card.url }}" target="_blank" rel="noopener">
-          {{ card.label }} <span class="rc-arrow">↗</span>
-        </a>
-      {% endfor %}
+      {% if firm_step and step.status != "complete" %}
+        <div class="step-note">Our team does this step for you. You don't need to do anything here. We'll email you as soon as it's done.</div>
+      {% endif %}
     </div>
-  {% endif %}
+
+    <aside class="step-side">
+      <div class="step-status">
+        <span>This step</span>
+        <strong>{% if step.status == "complete" %}Completed{% if step.completed_at %} {{ step.completed_at|date:"M j" }}{% endif %}{% elif firm_step %}With our team{% else %}To do{% endif %}</strong>
+      </div>
+
+      {% if step.template.requires_review_to_unlock and packet_ready %}
+        <a href="{% url 'portal:packet' %}" class="btn btn-primary">Open my filing packet</a>
+      {% endif %}
+      {% if is_study_step %}
+        {% if has_study_program %}<a href="{% url 'study:home' %}" class="btn btn-primary">Open my study program</a>{% endif %}
+        <a href="{% url 'portal:resources' %}" class="btn {% if has_study_program %}btn-ghost{% else %}btn-primary{% endif %}">Official study materials</a>
+      {% endif %}
+
+      {% if can_self_complete %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="complete">
+        <button type="submit" class="btn-complete">
+          {% if step.template.requires_attorney_meeting %}I've booked my meeting{% else %}Mark this step complete{% endif %}
+        </button>
+      </form>
+      {% elif can_uncomplete %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="uncomplete">
+        <button type="submit" class="linklike step-undo">Mark as not complete</button>
+      </form>
+      {% endif %}
+
+      {% if step.template.resource_cards.all and not is_study_step %}
+        <div class="step-links-list">
+          <h2>Helpful links</h2>
+          <ul>
+            {% for card in step.template.resource_cards.all %}
+              <li><a href="{{ card.url }}" target="_blank" rel="noopener">{{ card.label }} <span aria-hidden="true">↗</span></a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </aside>
+  </div>
 
   {% include "portal/_step_nav.html" %}
 {% endblock %}

@@ -15,6 +15,7 @@ urlpatterns = [
     path("messages/", views.messages_inbox, name="messages"),
     path("welcome-done/", views.welcome_done, name="welcome_done"),
     path("switch/<int:case_id>/", views.switch_case, name="switch_case"),
+    path("finish/", views.finish, name="finish"),
     path("upgrade/", views.upgrade, name="upgrade"),
     path("upgrade/done/", views.upgrade_done, name="upgrade_done"),
     path("documents/", views.documents, name="documents"),

@@ -1,0 +1,29 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Staff — LexImmigrate{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,350..600&family=Montserrat:wght@300;500&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body class="staff">
+<header class="staff-top">
+  <a class="logo" href="{% url 'staff:queue' %}"><img src="{% static 'img/logo-mark.png' %}" alt=""><span>Lex<b>Immigrate</b></span></a>
+  <span class="staff-badge">Staff</span>
+  <nav>
+    <a href="{% url 'staff:queue' %}">Cases</a>
+    {% if user.is_superuser %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
+    <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button type="submit" class="lang">Log out</button></form>
+  </nav>
+</header>
+<main class="staff-main">
+  {% if messages %}{% for message in messages %}
+    <div class="staff-flash {{ message.tags }}">{{ message }}</div>
+  {% endfor %}{% endif %}
+  {% block staff %}{% endblock %}
+</main>
+</body>
+</html>

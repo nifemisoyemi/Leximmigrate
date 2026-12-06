@@ -92,6 +92,26 @@
     {% endfor %}
   </ol>
 
+  {% if next_appointment %}
+  <div class="upgrade-offer">
+    <div>
+      <span class="nc-label">Your next appointment</span>
+      <p><strong>{{ next_appointment.when|date:"l, F j" }} at {{ next_appointment.when|date:"g:i A" }}</strong> · {{ next_appointment.type }}</p>
+    </div>
+    <a href="{% url 'portal:appointments' %}" class="btn btn-ghost btn-sm">View</a>
+  </div>
+  {% endif %}
+
+  {% if all_done %}
+  <div class="upgrade-offer">
+    <div>
+      <span class="nc-label">Every step is complete</span>
+      <p>{% if case.outcome %}You told us: <strong>{{ case.get_outcome_display }}</strong>.{% else %}You have finished every step.{% endif %}</p>
+    </div>
+    <a href="{% url 'portal:finish' %}{% if case.outcome == 'waiting' %}?change=1{% endif %}" class="btn btn-ghost btn-sm">{% if case.outcome == "waiting" %}I have my decision{% elif case.outcome %}Open{% else %}Finish up{% endif %}</a>
+  </div>
+  {% endif %}
+
   {% if upgrade_offer %}
   <div class="upgrade-offer">
     <div>

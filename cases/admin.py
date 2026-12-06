@@ -137,10 +137,10 @@ class DocumentAdmin(admin.ModelAdmin):
             obj.reviewed_at = timezone.now()
         super().save_model(request, obj, form, change)
         if notify_revision:
-            from cases.notifications import send_needs_revision
-            send_needs_revision(obj)
-            self.message_user(request, "The client has been told this document needs "
-                                       "changes (a message in their portal and an email).")
+            self._changes_needed(obj.case)
+            self.message_user(request, "The client has been told which documents need "
+                                       "changes. They get one email, however many "
+                                       "documents you mark.")
         if is_new and obj.category.is_firm_provided:
             from cases.notifications import send_records_ready
             send_records_ready(obj)
@@ -163,11 +163,22 @@ class DocumentAdmin(admin.ModelAdmin):
         from django.utils import timezone
         queryset.update(status=Document.Status.NEEDS_REVISION,
                         reviewed_by=request.user, reviewed_at=timezone.now())
-        from cases.notifications import send_needs_revision
-        for doc in queryset:
-            send_needs_revision(doc)
+        for case in {doc.case for doc in queryset.select_related("case")}:
+            self._changes_needed(case)
         self.message_user(request, f"{queryset.count()} document(s) marked. Each client "
-                                   "has been told (a message in their portal and an email).")
+                                   "gets one email listing what to fix.")
+
+    @staticmethod
+    def _changes_needed(case):
+        """A document needs changes: reopen the client's checklist if it was
+        with the attorney, and tell the client once."""
+        from cases import services
+        from cases.models import Case
+        from cases.notifications import notify_changes_needed
+        if case.status == Case.Status.PENDING_REVIEW:
+            services.return_for_changes(case)      # sends the notice itself
+        else:
+            notify_changes_needed(case)
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):

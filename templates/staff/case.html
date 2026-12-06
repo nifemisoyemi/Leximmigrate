@@ -1,0 +1,112 @@
+{% extends "staff/base_staff.html" %}
+
+{% block title %}{{ case.client.first_name }} {{ case.client.last_name }} — Staff{% endblock %}
+
+{% block staff %}
+  <a href="{% url 'staff:queue' %}" class="portal-back">← All cases</a>
+  <span class="eyebrow">{{ case.application_type.display_name }} · {{ case.package.tier.name }}</span>
+  <h1 class="app-h1">{{ case.client.first_name }} {{ case.client.last_name }}</h1>
+  <p class="app-sub">{{ case.client.email }} · started {{ case.created_at|date:"M j, Y" }} · status: <strong>{{ case.get_status_display }}</strong>{% if case.outcome %} · decision reported: <strong>{{ case.get_outcome_display }}</strong>{% endif %}</p>
+
+  <div class="staff-case">
+    <div class="staff-col">
+
+      {% if firm_step %}
+      <section class="staff-panel staff-todo">
+        <h2>Our step: {{ firm_step.template.title }}</h2>
+        <p>When this has been done, mark it here. The client's next step opens and they are told.</p>
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="action" value="firm_done">
+          <button type="submit" class="btn-complete" style="width:auto">Mark “{{ firm_step.template.title }}” done</button>
+        </form>
+      </section>
+      {% endif %}
+
+      <section class="staff-panel">
+        <h2>Documents from the client</h2>
+        {% if not groups %}
+          <p class="staff-empty">The client has not uploaded anything yet.</p>
+        {% else %}
+        <form method="post">{% csrf_token %}
+          {% for group in groups %}
+            <h3 class="staff-cat">{% if group.category.is_form %}Form · {% endif %}{{ group.category.name }}</h3>
+            {% for doc in group.docs %}
+            <div class="staff-doc s-{{ doc.status }}">
+              <div class="staff-doc-top">
+                <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
+                <span class="doc-status">{{ doc.get_status_display }}</span>
+              </div>
+              <div class="staff-decide">
+                <label><input type="radio" name="decision_{{ doc.id }}" value="approve" {% if doc.status != "needs_revision" %}checked{% endif %}> Approve</label>
+                <label><input type="radio" name="decision_{{ doc.id }}" value="change" {% if doc.status == "needs_revision" %}checked{% endif %}> Needs changes</label>
+                <input type="text" name="note_{{ doc.id }}" value="{{ doc.review_note }}" placeholder="If it needs changes: what should the client fix?">
+              </div>
+            </div>
+            {% endfor %}
+          {% endfor %}
+
+          <div class="staff-actions">
+            {% if in_review %}
+              <button type="submit" name="action" value="approve" class="btn btn-primary">Approve everything</button>
+              <button type="submit" name="action" value="send_back" class="btn btn-ghost">Send back to the client</button>
+              <span>The client gets one email either way.</span>
+            {% elif reviews %}
+              <button type="submit" name="action" value="send_back" class="btn btn-ghost">Send back to the client</button>
+              <span>This case is not waiting for review right now ({{ case.get_status_display }}).</span>
+            {% else %}
+              <span>This package does not include attorney review. Shown for reference.</span>
+            {% endif %}
+          </div>
+        </form>
+        {% endif %}
+      </section>
+
+      {% if firm_categories %}
+      <section class="staff-panel">
+        <h2>Files from us to the client</h2>
+        {% for doc in firm_docs %}
+          <div class="staff-doc"><div class="staff-doc-top">
+            <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
+            <span class="doc-status">{{ doc.category.name }} · {{ doc.uploaded_at|date:"M j" }}</span>
+          </div></div>
+        {% endfor %}
+        <form method="post" enctype="multipart/form-data" class="staff-upload">{% csrf_token %}
+          <input type="hidden" name="action" value="upload">
+          <select name="category" required>
+            {% for category in firm_categories %}<option value="{{ category.id }}">{{ category.name }}</option>{% endfor %}
+          </select>
+          <input type="file" name="file" required>
+          <button type="submit" class="btn btn-ghost btn-sm">Add file</button>
+        </form>
+      </section>
+      {% endif %}
+    </div>
+
+    <div class="staff-col staff-col-side">
+      <section class="staff-panel">
+        <h2>Steps</h2>
+        <ol class="staff-steps">
+          {% for step in steps %}
+            <li class="st-{{ step.status }}"><span>{{ forloop.counter }}</span>{{ step.template.title }}<em>{{ step.get_status_display }}</em></li>
+          {% endfor %}
+        </ol>
+      </section>
+
+      <section class="staff-panel">
+        <h2>Message the client</h2>
+        <form method="post" class="staff-message">{% csrf_token %}
+          <input type="hidden" name="action" value="message">
+          <input type="text" name="subject" placeholder="Subject" maxlength="200" required>
+          <textarea name="body" rows="5" placeholder="Write your message. It appears in their portal, and they get an email saying it is there." required></textarea>
+          <button type="submit" class="btn btn-ghost btn-sm">Send message</button>
+        </form>
+        {% if recent_messages %}
+        <h3 class="staff-cat" style="margin-top:18px">Recent messages to this client</h3>
+        <ul class="staff-msgs">
+          {% for m in recent_messages %}<li><strong>{{ m.subject }}</strong><span>{{ m.created_at|date:"M j" }} · {% if m.read_at %}read{% else %}not read yet{% endif %}</span></li>{% endfor %}
+        </ul>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endblock %}

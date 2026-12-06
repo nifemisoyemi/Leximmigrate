@@ -12,11 +12,11 @@
 
   {% if from_firm %}
     <h2 class="portal-h2">From our team</h2>
-    <div class="doc-cat" style="margin-bottom:26px">
+    <div class="doc-list" style="margin-bottom:26px">
       {% for doc in from_firm %}
         <div class="doc-row s-approved">
           <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
-          <span class="doc-status">{{ doc.category.name }} · added {{ doc.uploaded_at|date:"M j" }}</span>
+          <span class="doc-when">{{ doc.category.name }} · added {{ doc.uploaded_at|date:"M j" }}</span>
         </div>
       {% endfor %}
     </div>
@@ -24,11 +24,12 @@
 
   {% for group in groups %}
     <h2 class="portal-h2"{% if not forloop.first %} style="margin-top:26px"{% endif %}>{{ group.category.name }}</h2>
-    <div class="doc-cat">
+    <div class="doc-list">
       {% for doc in group.docs %}
         <div class="doc-row s-{{ doc.status }}">
           <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
-          <span class="doc-status">{{ doc.get_status_display }} · uploaded {{ doc.uploaded_at|date:"M j" }}</span>
+          <span class="doc-when">Uploaded {{ doc.uploaded_at|date:"M j" }}</span>
+          {% if doc.status != "uploaded" %}<span class="doc-status">{{ doc.get_status_display }}</span>{% endif %}
         </div>
       {% endfor %}
     </div>

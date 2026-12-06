@@ -1,6 +1,7 @@
 Hi {{ user.first_name }},
 
-Good news — your documents have been reviewed and approved. Your next step
-is now unlocked in your portal.
-
+Good news: your documents have been reviewed and approved. Your next step is now open in your portal.
+{% if packet_ready %}
+Your filing packet is ready too. It has everything you prepared in one place, with step-by-step instructions for filing.
+{% endif %}
 — The LexImmigrate team

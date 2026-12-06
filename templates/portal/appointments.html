@@ -6,6 +6,22 @@
   <span class="eyebrow">Appointments</span>
   <h1 class="app-h1">Schedule attorney time.</h1>
 
+  {% if upcoming %}
+  <div class="appts">
+    <h2 class="study-h2" style="margin-top:22px">Your upcoming appointment{{ upcoming|length|pluralize }}</h2>
+    {% for appt in upcoming %}
+    <div class="appt">
+      <div class="appt-date"><b>{{ appt.when|date:"M" }}</b><span>{{ appt.when|date:"j" }}</span></div>
+      <div class="appt-body">
+        <strong>{{ appt.when|date:"l, F j" }} at {{ appt.when|date:"g:i A" }}</strong>
+        <span>{{ appt.type }}{% if appt.with %} · with {{ appt.with }}{% endif %}</span>
+      </div>
+      {% if appt.manage_url %}<a href="{{ appt.manage_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Reschedule or cancel</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {% if can_book %}
     <p class="app-sub">
       Pick a time with your attorney below.
@@ -15,7 +31,7 @@
 
     <div class="acuity-wrap">
       <iframe
-        src="https://app.acuityscheduling.com/schedule.php?owner={{ acuity_owner_id }}&ref=leximmigrate_portal"
+        src="https://app.acuityscheduling.com/schedule.php?owner={{ acuity_owner_id }}&ref=leximmigrate_portal{% if acuity_prefill %}&{{ acuity_prefill }}{% endif %}"
         title="Schedule an appointment with your attorney"
         width="100%" height="800" frameborder="0" allow="payment">
       </iframe>

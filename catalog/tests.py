@@ -1191,7 +1191,7 @@ class MessagesAndNavigationTests(TwoApplicationsBase):
         document.save()
         send_needs_revision(document)
         message = case.messages.first()
-        self.assertEqual(message.subject, "A document needs your attention")
+        self.assertEqual(message.subject, "Your documents need changes")
         self.assertIn("blurry-card.jpg", message.body)
         self.assertIn("too dark to read", message.body)
         self.assertEqual(message.action_url, reverse("portal:documents"))
@@ -1621,7 +1621,7 @@ class DecemberFollowUpTests(TwoApplicationsBase):
         case = self.review_case()
         self.add_doc(case, "n400.pdf", form_code="N-400")
         page = self.client.get(reverse("portal:application"))
-        self.assertContains(page, "Mark this step as complete")
+        self.assertContains(page, "Mark this step complete")
         self.assertNotContains(page, "My form is ready")
         response = self.client.post(reverse("portal:application"), {"action": "complete"})
         gate = case.steps.get(template__is_document_gate=True)
@@ -1782,3 +1782,191 @@ class DecemberNotesTests(NewServicesBase):
         self.assertNotContains(page, "Open my study program")
         self.assertContains(page, "Official study materials")
 
+
+class EmailAndNoticeTests(NewServicesBase):
+    """Dec 6: branded emails with a PDF receipt, and one notice per event."""
+
+    review_case = MessagesAndNavigationTests.review_case
+    add_doc = MessagesAndNavigationTests.add_doc
+    submit_documents = MessagesAndNavigationTests.submit_documents
+
+    def test_receipt_email_is_branded_and_carries_a_pdf_receipt(self):
+        mail.outbox.clear()
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        receipt = next(m for m in mail.outbox if "receipt" in m.subject)
+        html = receipt.alternatives[0][0]
+        self.assertIn("LEX<span", html)
+        self.assertIn("Open my portal", html)
+        self.assertIn("/portal/", html)
+        self.assertIn("Amount charged", receipt.body)             # plain-text version kept
+        name, content, mime = receipt.attachments[0]
+        self.assertTrue(name.startswith("LexImmigrate-receipt-LX-") and name.endswith(".pdf"))
+        self.assertEqual(mime, "application/pdf")
+        self.assertEqual(bytes(content[:4]), b"%PDF")
+
+    def test_text_typed_by_people_is_escaped_in_the_html_email(self):
+        from cases.notifications import _html_paragraphs
+        self.assertEqual(_html_paragraphs("Hi <b>x</b>\n\nSecond line"),
+                         ["Hi &lt;b&gt;x&lt;/b&gt;", "Second line"])
+
+    def test_marking_several_documents_sends_one_email_and_one_message(self):
+        case = self.review_case()
+        self.submit_documents(case)
+        docs = list(case.documents.filter(category__is_form=False)[:2])
+        if len(docs) < 2:
+            docs.append(self.add_doc(case, "extra.pdf", order=2))
+        staff = User.objects.create_superuser("boss2@example.com", "boss2@example.com", "Str0ng!Pass")
+        self.client.force_login(staff)
+        mail.outbox.clear()
+        before = case.messages.count()
+        for doc, note in zip(docs, ("Too dark.", "Wrong year.")):
+            self.client.post(reverse("admin:cases_document_change", args=[doc.id]), {
+                "status": "needs_revision", "review_note": note,
+                "reviewed_by": "", "reviewed_at_0": "", "reviewed_at_1": "",
+            })
+        case.refresh_from_db()
+        self.assertEqual(case.status, "gathering")                # checklist reopened
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(case.messages.count(), before + 1)
+        newest = case.messages.order_by("-created_at").first()
+        self.assertIn("Too dark.", newest.body)
+        self.assertIn("Wrong year.", newest.body)                 # list was updated in place
+
+    def test_approval_sends_one_email_that_mentions_the_filing_packet(self):
+        case = self.review_case()
+        self.submit_documents(case)
+        mail.outbox.clear()
+        services.pass_review(case)
+        subjects = [m.subject for m in mail.outbox]
+        self.assertEqual(subjects.count("Your documents have been approved"), 1)
+        self.assertNotIn("Your filing packet is ready", subjects)
+
+    def test_attorney_review_is_recommended_on_citizenship_and_green_card(self):
+        call_command("seed_catalog", verbosity=0)
+        call_command("seed_i90", verbosity=0)
+        for app in (self.n400, self.i90):
+            levels = [p.tier.level for p in Package.objects.filter(application_type=app,
+                                                                   is_recommended=True)]
+            self.assertEqual(levels, [Tier.Level.REVIEW])
+        self.assertFalse(Package.objects.filter(application_type__code="FOIA",
+                                                is_recommended=True).exists())
+
+    def test_step_text_becomes_real_lists(self):
+        from portal.templatetags.step_text import step_html
+        html = step_html("Intro line.\n\n1. First\n2. Second\n\n- A\n- B")
+        self.assertEqual(html, "<p>Intro line.</p><ol><li>First</li><li>Second</li></ol>"
+                               "<ul><li>A</li><li>B</li></ul>")
+
+
+
+class StepTextAndEmailWrapTests(TestCase):
+    def test_a_heading_line_followed_by_bullets_becomes_a_paragraph_and_a_list(self):
+        from portal.templatetags.step_text import step_html
+        self.assertEqual(step_html("Covers:\n- A\n- B"), "<p>Covers:</p><ul><li>A</li><li>B</li></ul>")
+
+    def test_wrapped_email_lines_flow_but_short_lines_keep_their_row(self):
+        from cases.notifications import _html_paragraphs
+        text = ("This sentence is long enough that the text file wrapped it onto\n"
+                "a second line.\n\nAmount: $5\nDate: today")
+        self.assertEqual(_html_paragraphs(text), [
+            "This sentence is long enough that the text file wrapped it onto a second line.",
+            "Amount: $5<br>Date: today"])
+
+
+class FinishTests(NewServicesBase):
+    """The closing page: asks the decision, and celebrates an approval."""
+
+    def finished_case(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca,
+                                                  tier__level=Tier.Level.DIY))
+        case.steps.update(status="complete", completed_at=timezone.now())
+        return case
+
+    def test_completing_the_last_step_opens_the_closing_page(self):
+        case = self.finished_case()
+        last = case.steps.order_by("-template__order").first()
+        last.status = "available"
+        last.save()
+        response = self.client.post(reverse("portal:step", args=[last.id]), {"action": "complete"})
+        self.assertRedirects(response, reverse("portal:finish"))
+        self.assertContains(self.client.get(reverse("portal:finish")), "what did the government decide?")
+
+    def test_reporting_an_approval_is_saved_and_celebrated(self):
+        case = self.finished_case()
+        self.client.post(reverse("portal:finish"), {"outcome": "approved"})
+        case.refresh_from_db()
+        self.assertEqual(case.outcome, "approved")
+        self.assertIsNotNone(case.outcome_reported_at)
+        page = self.client.get(reverse("portal:finish"))
+        self.assertContains(page, "Congratulations, Ana.")
+        self.assertContains(page, 'id="confetti"')
+        self.assertContains(self.client.get(reverse("portal:dashboard")), "You told us: <strong>Approved</strong>")
+
+    def test_a_denial_gets_a_kind_message_and_no_confetti(self):
+        case = self.finished_case()
+        self.client.post(reverse("portal:finish"), {"outcome": "denied"})
+        page = self.client.get(reverse("portal:finish"))
+        self.assertContains(page, "We are sorry to hear that.")
+        self.assertNotContains(page, 'id="confetti"')
+
+    def test_waiting_can_be_updated_later_and_junk_is_ignored(self):
+        case = self.finished_case()
+        self.client.post(reverse("portal:finish"), {"outcome": "waiting"})
+        self.assertContains(self.client.get(reverse("portal:finish") + "?change=1"),
+                            "what did the government decide?")
+        self.client.post(reverse("portal:finish"), {"outcome": "nonsense"})
+        case.refresh_from_db()
+        self.assertEqual(case.outcome, "waiting")
+
+    def test_closing_page_is_closed_until_every_step_is_done(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        self.assertRedirects(self.client.get(reverse("portal:finish")), reverse("portal:dashboard"))
+
+    def test_scheduler_is_prefilled_with_the_clients_name_and_email(self):
+        self.paid_case(Package.objects.get(application_type=self.daca,
+                                           tier__level=Tier.Level.REVIEW))
+        page = self.client.get(reverse("portal:appointments"))
+        self.assertContains(page, "firstName=Ana")
+        self.assertContains(page, "email=ana%40example.com")
+
+
+class AcuityTests(NewServicesBase):
+    """Upcoming appointments read from Acuity (the network call is faked)."""
+
+    ROWS = [
+        {"datetime": "2099-01-05T14:00:00-0600", "type": "Attorney meeting", "calendar": "Yohana",
+         "email": "ana@example.com", "confirmationPage": "https://acuity.example/manage/1"},
+        {"datetime": "2001-01-05T14:00:00-0600", "type": "Old", "email": "ana@example.com"},
+        {"datetime": "2099-02-01T09:00:00-0600", "type": "Someone else", "email": "x@example.com"},
+        {"datetime": "2099-03-01T09:00:00-0600", "type": "Canceled", "email": "ana@example.com",
+         "canceled": True},
+    ]
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_nothing_is_requested_until_the_keys_are_set(self):
+        from cases import acuity
+        with mock.patch("cases.acuity.requests.get") as get:
+            self.assertEqual(acuity.upcoming_for("ana@example.com"), [])
+        get.assert_not_called()
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_only_this_clients_future_appointments_are_shown(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW))
+        fake = mock.Mock(json=lambda: self.ROWS, raise_for_status=lambda: None)
+        with mock.patch("cases.acuity.requests.get", return_value=fake) as get:
+            page = self.client.get(reverse("portal:appointments"))
+        self.assertEqual(get.call_args.kwargs["params"]["email"], "ana@example.com")
+        self.assertEqual(len(page.context["upcoming"]), 1)
+        self.assertContains(page, "Monday, January 5")
+        self.assertContains(page, "Reschedule or cancel")
+        self.assertNotContains(page, "Someone else")
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_the_portal_still_works_when_acuity_fails(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW))
+        with mock.patch("cases.acuity.requests.get", side_effect=RuntimeError("down")):
+            self.assertEqual(self.client.get(reverse("portal:appointments")).status_code, 200)
+            self.assertEqual(self.client.get(reverse("portal:dashboard")).status_code, 200)

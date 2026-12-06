@@ -38,6 +38,7 @@ urlpatterns = [
     path("attorney-client-notice/", TemplateView.as_view(template_name="legal/attorney_client_notice.html"), name="legal_notice"),
     path("faq/", TemplateView.as_view(template_name="faq.html"), name="faq"),
     path("stripe/webhook/", stripe_webhook, name="stripe_webhook"),
+    path("staff/", include("staff.urls")),
     path("portal/study/", include("study.urls")),
     path("portal/", include("portal.urls")),
 ]

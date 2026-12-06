@@ -58,7 +58,10 @@ def account_home(request):
     """Post-login router: paid clients -> portal (later); unpaid-but-eligible ->
     resume at packages; everyone else -> home."""
     if request.user.cases.exists():
-        return redirect("portal:dashboard")  
+        return redirect("portal:dashboard")
+    # Staff without a case of their own land on the staff review screen.
+    if request.user.is_staff:
+        return redirect("staff:queue")
     lead = (
         Lead.objects
         .filter(converted_user=request.user, likely_eligible=True)

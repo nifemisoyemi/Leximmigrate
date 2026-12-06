@@ -30,6 +30,10 @@ STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 ACUITY_OWNER_ID = env("ACUITY_OWNER_ID", default="40327942")
+# Optional: lets the portal show a client's upcoming appointments.
+# Acuity -> Integrations -> API shows both values. Keep them in .env only.
+ACUITY_USER_ID = env("ACUITY_USER_ID", default="")
+ACUITY_API_KEY = env("ACUITY_API_KEY", default="")
 # --- Email (Resend via django-anymail) --------------------------------------
 # All outbound email (receipts, review updates, password resets) goes through
 # Resend. The API key lives in .env as RESEND_API_KEY.
@@ -47,6 +51,10 @@ else:
 # Sent "from" the real info@ mailbox, so a client who replies reaches a person.
 DEFAULT_FROM_EMAIL = "LexImmigrate <info@leximmigrate.com>"
 
+# The address of this site, used for the buttons and logo in emails.
+# Set SITE_URL in .env on each server, for example https://staging.leximmigrate.com
+SITE_URL = env("SITE_URL", default="http://localhost:8000").rstrip("/")
+
 # --- Applications --------------------------------------------------------
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -63,6 +71,7 @@ INSTALLED_APPS = [
     "checkout",
     "portal",
     "study",
+    "staff",
     "anymail",
 ]
 

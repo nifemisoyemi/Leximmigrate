@@ -297,7 +297,9 @@ class Command(BaseCommand):
             obj, created = Package.objects.update_or_create(
                 application_type=n400, tier=tier,
                 defaults=dict(price_cents=price, installments_count=n,
-                              installment_amount_cents=amt, is_active=True),
+                              installment_amount_cents=amt, is_active=True,
+                              # Attorney Review is the package the firm recommends.
+                              is_recommended=(level == Tier.Level.REVIEW)),
             )
             self.stdout.write(("Created " if created else "Updated ") + f"package: {n400.code} {tier.name}")
 

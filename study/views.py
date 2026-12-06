@@ -74,8 +74,10 @@ def home(request):
     summary = progress_summary(request.user)
     tests = list(PracticeTest.objects.filter(user=request.user, finished_at__isnull=False)[:5])
     unfinished = PracticeTest.objects.filter(user=request.user, finished_at__isnull=True).first()
+    study_step = (request.study_case.steps.select_related("template")
+                  .filter(template__is_study_step=True).exclude(status="locked").first())
     return render(request, "study/home.html", {
-        "case": request.study_case, "active": "resources",
+        "case": request.study_case, "active": "resources", "study_step": study_step,
         "summary": summary, "tests": tests, "unfinished": unfinished,
         "passes": sum(1 for t in PracticeTest.objects.filter(
             user=request.user, finished_at__isnull=False) if t.passed),

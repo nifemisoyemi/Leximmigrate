@@ -347,7 +347,9 @@ class Command(BaseCommand):
             package.features = features
             if options["set_prices"]:
                 package.price_cents = price
-            package.save(update_fields=["tagline", "features", "price_cents"])
+            # Attorney Review is the package the firm recommends.
+            package.is_recommended = (level == Tier.Level.REVIEW)
+            package.save(update_fields=["tagline", "features", "price_cents", "is_recommended"])
             self.stdout.write(("Created " if created else "Updated ")
                               + f"package: {CODE} {tiers[level].name} ({package.price_display})")
 

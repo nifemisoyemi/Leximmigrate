@@ -15,7 +15,7 @@ from django.template import Context, Template
 from django.contrib import messages
 from django.conf import settings
 from django.urls import reverse
-from cases import services
+from cases import acuity, services
 from cases.models import Case, CaseStep, Document, Lead
 from cases.monday import REASON_PACKAGE_QUESTION, push_lead
 from cases.notifications import send_packet_ready
@@ -59,7 +59,9 @@ def dashboard(request):
     return render(request, "portal/dashboard.html", {
         "unread_messages": list(case.messages.filter(read_at__isnull=True)[:2]),
         "show_welcome": case.welcomed_at is None,
+        "next_appointment": next(iter(acuity.upcoming_for(request.user.email)), None),
         "upgrade_offer": _upgrade_offer(case),
+        "all_done": bool(steps) and all(st.status == CaseStep.Status.COMPLETE for st in steps),
         "review_tier": case.package.tier.includes_document_review,
         "represented": case.package.tier.includes_representation,
         "case": case,
@@ -114,7 +116,12 @@ def step_detail(request, step_id):
     if request.method == "POST" and request.POST.get("action") == "complete" and not firm_step:
         _complete_step(case, step)
         nxt = _next_open_step()
-        return redirect("portal:step", step_id=nxt.id) if nxt else redirect("portal:dashboard")
+        if nxt:
+            return redirect("portal:step", step_id=nxt.id)
+        # That was the last step: finish with the closing page.
+        if not case.steps.exclude(status=CaseStep.Status.COMPLETE).exists():
+            return redirect("portal:finish")
+        return redirect("portal:dashboard")
 
     if request.method == "POST" and request.POST.get("action") == "uncomplete":
         _uncomplete_step(case, step)
@@ -139,10 +146,13 @@ def step_detail(request, step_id):
                            and not step.template.is_document_gate and not firm_step),
         "firm_step": firm_step,
         "packet_ready": services.packet_ready(case),
+        "upcoming": (acuity.upcoming_for(request.user.email)
+                     if step.template.requires_attorney_meeting else []),
         "is_study_step": step.template.is_study_step,
         "has_study_program": (case.application_type.has_study_resources
                               and case.package.tier.includes_interview_coaching),
         "acuity_owner_id": settings.ACUITY_OWNER_ID,
+        "acuity_prefill": _acuity_prefill(request.user),
         **_step_nav(case, step),
     })
 
@@ -725,7 +735,9 @@ def appointments(request):
         "case": case,
         "active": "appointments",
         "can_book": can_book,
+        "upcoming": acuity.upcoming_for(request.user.email),
         "acuity_owner_id": settings.ACUITY_OWNER_ID,
+        "acuity_prefill": _acuity_prefill(request.user),
     })
 
 @login_required
@@ -805,6 +817,37 @@ def help_center(request):
 
 
 # --- Upgrade to a higher package ------------------------------------------------
+
+def _acuity_prefill(user):
+    """Fills in the client's name and email on the scheduling page, so they do
+    not have to type them again. Added to the scheduler's address."""
+    from urllib.parse import urlencode
+    fields = {"firstName": user.first_name, "lastName": user.last_name, "email": user.email}
+    return urlencode({k: v for k, v in fields.items() if v})
+
+
+@login_required
+def finish(request):
+    """The closing page, shown when every step is complete. Asks (optionally)
+    what the decision was, and celebrates an approval."""
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+    if case.steps.exclude(status=CaseStep.Status.COMPLETE).exists():
+        return redirect("portal:dashboard")
+    if request.method == "POST":
+        answer = request.POST.get("outcome", "")
+        if answer in Case.Outcome.values:
+            case.outcome = answer
+            case.outcome_reported_at = timezone.now()
+            case.save(update_fields=["outcome", "outcome_reported_at"])
+        return redirect("portal:finish")
+    return render(request, "portal/finish.html", {
+        "case": case, "active": "case",
+        "asks_decision": not case.application_type.firm_files,
+        "changing": request.GET.get("change") == "1",
+    })
+
 
 def _upgrade_offer(case):
     """The next package up, for the small offer at the bottom of Your Case."""
