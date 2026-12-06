@@ -22,7 +22,10 @@
         <small class="fineprint">{{ package.tier.meetings_note }}</small></li>
     {% endif %}
     {% if package.tier.includes_interview_coaching and not package.tier.includes_representation %}
-      <li>Full preparation for your USCIS interview, side by side with your attorney</li>
+      <li>Full preparation for your USCIS interview</li>
+    {% endif %}
+    {% if package.tier.includes_interview_coaching and package.application_type.has_study_resources %}
+      <li>Study program for the civics test: flashcards and practice tests</li>
     {% endif %}
     {% if package.tier.includes_representation %}
       <li>Your attorney prepares, files &amp; represents you — including at your USCIS interview</li>

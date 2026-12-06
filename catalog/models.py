@@ -162,9 +162,27 @@ class Package(models.Model):
         ]
         ordering = ["application_type", "tier"]
 
+    # Introductory pricing: `price_cents` is always what the client is charged.
+    # When a higher `regular_price_cents` is set, cards show it crossed out
+    # next to the price, with an "Introductory price" label. To end the
+    # promotion in the admin: set Price to the regular price and clear this.
+    regular_price_cents = models.PositiveIntegerField(null=True, blank=True)
+    # The package the firm wants to steer people toward ("Recommended").
+    is_recommended = models.BooleanField(default=False)
+
     @property
     def price_display(self):
         return f"${self.price_cents / 100:,.0f}"
+
+    @property
+    def has_intro_price(self):
+        return bool(self.regular_price_cents and self.regular_price_cents > self.price_cents)
+
+    @property
+    def regular_price_display(self):
+        if not self.has_intro_price:
+            return ""
+        return f"${self.regular_price_cents / 100:,.0f}"
 
     # Bundle price: what the client pays for ALL the main choices together
     # (add-ons are extra). Empty = no bundle, the prices simply add up.
@@ -234,6 +252,9 @@ class WorkflowStepTemplate(models.Model):
     # The "fill out your application" step: renders the application page
     # (form downloads + draft uploads) instead of the generic step page.
     is_application_step = models.BooleanField(default=False)
+    # The step where the client studies for a test (citizenship: the interview
+    # step). Its page links straight to the study program and study materials.
+    is_study_step = models.BooleanField(default=False)
     # Step only exists for cases that chose this option (e.g. the FBI step of
     # a records request). Empty = the step is for everyone.
     only_for_option = models.ForeignKey(

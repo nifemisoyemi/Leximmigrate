@@ -163,3 +163,48 @@ def send_attorney_message(message):
         "message_new",
         {"message": message, "case": message.case, "user": message.case.client},
     )
+
+
+def send_upgraded(case):
+    tier = case.package.tier
+    lines = [f"Your package is now {tier.name}. Everything you already uploaded and "
+             "completed is still here."]
+    if tier.includes_representation:
+        lines.append("Your attorney now prepares and files your application for you.")
+    elif tier.includes_document_review:
+        lines.append("A licensed attorney will review your forms and documents before "
+                     "you file. When your checklist is complete, submit it for review.")
+    _post(case, f"Your package was upgraded to {tier.name}", " ".join(lines),
+          "Go to your case", "portal:dashboard")
+    _send(
+        case.client.email,
+        f"Your LexImmigrate package was upgraded to {tier.name}",
+        "upgraded",
+        {"case": case, "user": case.client, "summary": " ".join(lines)},
+    )
+
+
+def send_returned_for_changes(case):
+    """Staff sent the whole set back. One summary, listing what to fix."""
+    from cases.models import Document
+    to_fix = list(case.documents.filter(status=Document.Status.NEEDS_REVISION)
+                  .select_related("category"))
+    if to_fix:
+        listed = "; ".join(
+            f"{d.original_filename} (under “{d.category.name}”)"
+            + (f": {d.review_note}" if d.review_note else "")
+            for d in to_fix)
+        body = ("Your attorney reviewed your documents and some need changes before "
+                f"you can continue. Please replace: {listed}. Then submit again.")
+    else:
+        body = ("Your attorney reviewed your documents and they need changes before "
+                "you can continue. Your checklist is open again. Make the changes, "
+                "then submit again.")
+    _post(case, "Your documents need changes", body, "Open my documents", "portal:documents")
+    _send(
+        case.client.email,
+        "Your documents need changes",
+        "returned_for_changes",
+        {"case": case, "user": case.client, "summary": body},
+    )
+

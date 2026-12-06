@@ -26,17 +26,16 @@
       <h2>What do you need help with?</h2>
       <p>Pick one to see who it is for, how it works, and what it costs.</p>
     </div>
-    <div class="app-list">
+    <div class="svc-rows">
       {% for app in applications %}
-        <article class="app-list-card">
-          <span class="choose-form">Form {{ app.main_form_code|default:app.code }}</span>
-          <h3>{{ app.display_name }}</h3>
-          <p>{{ app.summary }}</p>
-          <div class="app-list-actions">
-            <a href="{% url 'application_detail' app.slug %}" class="btn btn-ghost">How it works &amp; pricing</a>
-            <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-primary">Start here</a>
+        <a class="svc-row" href="{% url 'application_detail' app.slug %}">
+          <div class="svc-name">
+            <h3>{{ app.display_name }}</h3>
+            <span>Form {{ app.main_form_code|default:app.code }}</span>
           </div>
-        </article>
+          <p>{{ app.summary }}</p>
+          <span class="svc-go" aria-hidden="true">→</span>
+        </a>
       {% endfor %}
     </div>
   </div>

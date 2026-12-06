@@ -29,13 +29,18 @@ SECTIONS = {
 ## near any the other portal views
 
 def _client_case(request):
-    return (
-        Case.objects
-        .select_related("package__tier", "application_type", "current_step")
-        .filter(client=request.user)
-        .order_by("-created_at")
-        .first()
-    )
+    """The case this client is looking at (see cases/selection.py)."""
+    from cases.selection import current_case
+    return current_case(request)
+
+
+@login_required
+def switch_case(request, case_id):
+    """Show a different one of the client's own cases."""
+    from cases.selection import client_cases, set_current_case
+    case = get_object_or_404(client_cases(request.user), id=case_id)
+    set_current_case(request, case)
+    return redirect("portal:dashboard")
 
 
 @login_required
@@ -54,6 +59,7 @@ def dashboard(request):
     return render(request, "portal/dashboard.html", {
         "unread_messages": list(case.messages.filter(read_at__isnull=True)[:2]),
         "show_welcome": case.welcomed_at is None,
+        "upgrade_offer": _upgrade_offer(case),
         "review_tier": case.package.tier.includes_document_review,
         "represented": case.package.tier.includes_representation,
         "case": case,
@@ -133,6 +139,9 @@ def step_detail(request, step_id):
                            and not step.template.is_document_gate and not firm_step),
         "firm_step": firm_step,
         "packet_ready": services.packet_ready(case),
+        "is_study_step": step.template.is_study_step,
+        "has_study_program": (case.application_type.has_study_resources
+                              and case.package.tier.includes_interview_coaching),
         "acuity_owner_id": settings.ACUITY_OWNER_ID,
         **_step_nav(case, step),
     })
@@ -211,6 +220,13 @@ INFERENCE_RULES = {
     "FOIA": [
         ("court hearing", {"yes"}, [2]),
         ("whose immigration records", {"other"}, [3]),
+    ],
+    "DACA": [
+        ("arrested", {"yes"}, [4]),
+        ("left the united states", {"parole", "no_parole"}, [5]),
+    ],
+    "I-765": [
+        ("which of these describes you", {"renew"}, [4]),
     ],
     "I-90": [
         ("why do you need a new card", {"name_change"}, [2]),
@@ -489,7 +505,11 @@ def application(request):
         ):
             if _forms_ready(case, forms, toggled_ids):
                 _complete_step(case, case_step)
-                messages.success(request, "Application step complete — next up, your documents.")
+                messages.success(request, "Step complete. Next up: your documents.")
+                # Go straight to the next step rather than back to Your Case.
+                following = _step_nav(case, case_step)["next_step"]
+                if following:
+                    return redirect("portal:step", following.id)
                 return redirect("portal:dashboard")
             messages.error(request, "Upload your completed application draft first.")
             return redirect("portal:application")
@@ -718,12 +738,13 @@ def resources(request):
     if not case.application_type.has_study_resources:
         return redirect("portal:dashboard")
 
-    has_access = case.package.tier.includes_interview_coaching
-
+    # Everyone can study at any time, whatever step they are on. What the
+    # package adds is interview preparation with an attorney.
     return render(request, "portal/resources.html", {
         "case": case,
         "active": "resources",
-        "has_access": has_access,
+        "has_coaching": case.package.tier.includes_interview_coaching,
+        "can_upgrade": bool(services.upgrade_options(case)),
     })
 
 @login_required
@@ -781,3 +802,99 @@ def help_center(request):
         "case": case,
         "active": "help",
     })
+
+
+# --- Upgrade to a higher package ------------------------------------------------
+
+def _upgrade_offer(case):
+    """The next package up, for the small offer at the bottom of Your Case."""
+    options = services.upgrade_options(case)
+    if not options:
+        return None
+    package, difference = options[0]
+    return {"package": package, "difference": f"${difference / 100:,.0f}",
+            "more": len(options) - 1}
+
+
+@login_required
+def upgrade(request):
+    """Shows the higher packages for this client's service and what each one
+    costs to move up to (the difference in price). Choosing one starts a
+    Stripe payment for that difference; the case changes only when Stripe
+    confirms the payment (see checkout.views._fulfill)."""
+    import stripe
+    from django.conf import settings
+    from django.urls import reverse
+    from cases.models import Payment
+
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+    options = services.upgrade_options(case)
+    error = ""
+
+    if request.method == "POST":
+        chosen = next(((p, diff) for p, diff in options
+                       if str(p.id) == request.POST.get("package")), None)
+        if not chosen:
+            error = "Please choose a package."
+        elif request.POST.get("acknowledge") != "yes":
+            error = "Please tick the box to confirm you understand the payment is non-refundable."
+        else:
+            package, difference = chosen
+            payment = Payment.objects.create(
+                user=request.user, package=package, amount_cents=difference,
+                currency=package.currency, upgrade_for=case,
+            )
+            stripe.api_key = settings.STRIPE_SECRET_KEY
+            session = stripe.checkout.Session.create(
+                mode="payment",
+                line_items=[{
+                    "price_data": {
+                        "currency": package.currency.lower(),
+                        "unit_amount": difference,
+                        "product_data": {"name": (
+                            f"LexImmigrate upgrade to {package.tier.name} — "
+                            f"{package.application_type.name}")},
+                    },
+                    "quantity": 1,
+                }],
+                customer_email=request.user.email,
+                client_reference_id=str(payment.id),
+                metadata={"payment_id": str(payment.id), "upgrade": "yes"},
+                success_url=request.build_absolute_uri(reverse("portal:upgrade_done"))
+                            + "?session_id={CHECKOUT_SESSION_ID}",
+                cancel_url=request.build_absolute_uri(reverse("portal:upgrade")),
+            )
+            payment.stripe_checkout_session_id = session.id
+            payment.save(update_fields=["stripe_checkout_session_id"])
+            return redirect(session.url, permanent=False)
+
+    return render(request, "portal/upgrade.html", {
+        "case": case,
+        "active": "case",
+        "error": error,
+        "options": [
+            {"package": p, "difference": f"${diff / 100:,.0f}"} for p, diff in options
+        ],
+    })
+
+
+@login_required
+def upgrade_done(request):
+    """Where Stripe sends the client back. Reads the payment; never changes it."""
+    from cases.models import Payment
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+    payment = (Payment.objects.select_related("package__tier")
+               .filter(user=request.user, upgrade_for=case,
+                       stripe_checkout_session_id=request.GET.get("session_id", ""))
+               .first())
+    if not payment:
+        return redirect("portal:upgrade")
+    return render(request, "portal/upgrade_done.html", {
+        "case": case, "active": "case", "payment": payment,
+        "paid": payment.status == Payment.Status.PAID,
+    })
+

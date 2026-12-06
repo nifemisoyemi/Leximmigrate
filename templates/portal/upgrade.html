@@ -1,0 +1,39 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Upgrade your package — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
+  <span class="eyebrow">Upgrade</span>
+  <h1 class="app-h1">Want more help? Upgrade your package.</h1>
+  <p class="app-sub">You have <strong>{{ case.package.tier.name }}</strong> now. You only pay the difference, and everything you have already done stays in place.</p>
+
+  {% if error %}<div class="step-note" style="margin-top:18px;background:#fbeaea;color:#8a2b2b">{{ error }}</div>{% endif %}
+
+  {% if options %}
+  <form method="post" class="upgrade-form">{% csrf_token %}
+    {% for option in options %}
+    <label class="upgrade-card">
+      <input type="radio" name="package" value="{{ option.package.id }}" {% if forloop.first %}checked{% endif %}>
+      <div class="upgrade-body">
+        <div class="upgrade-top">
+          <h3>{{ option.package.tier.name }}{% if option.package.is_recommended %} <span class="upgrade-tag">Recommended</span>{% endif %}</h3>
+          <div class="upgrade-price"><b>{{ option.difference }}</b> to upgrade</div>
+        </div>
+        <p>{{ option.package.display_tagline }}</p>
+        <div class="tier upgrade-features">{% with package=option.package %}{% include "_package_features.html" %}{% endwith %}</div>
+      </div>
+    </label>
+    {% endfor %}
+
+    <label class="upgrade-ack">
+      <input type="checkbox" name="acknowledge" value="yes" required>
+      <span>I understand this payment is non-refundable, and that it does not include government filing fees.</span>
+    </label>
+    <button type="submit" class="btn btn-primary btn-lg">Continue to payment</button>
+    <p class="app-sub" style="margin-top:10px">You pay securely through Stripe. Your package changes as soon as the payment is confirmed.</p>
+  </form>
+  {% else %}
+    <div class="step-card" style="margin-top:20px"><p>There is no higher package to upgrade to right now. If you need more help, use <a href="{% url 'portal:help' %}" style="color:var(--brand);font-weight:600">Get Help</a>.</p></div>
+  {% endif %}
+{% endblock %}

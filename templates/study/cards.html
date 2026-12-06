@@ -1,0 +1,118 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Flashcards — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'study:home' %}" class="portal-back">← Back to your study program</a>
+  <span class="eyebrow">Flashcards</span>
+  <h1 class="app-h1">{{ title }}</h1>
+
+  {% if not deck %}
+    <div class="step-card" style="margin-top:20px"><p>There are no cards here right now.</p>
+      <a href="{% url 'study:home' %}" class="btn btn-ghost" style="margin-top:12px">Back to your study program</a></div>
+  {% else %}
+  <p class="app-sub">Say your answer out loud, then turn the card over to check it.</p>
+
+  <div class="deck" id="deck" data-mark-url="{% url 'study:mark' %}">
+    <div class="deck-count"><span id="deckPos">1</span> of {{ deck|length }}</div>
+
+    <button type="button" class="flash" id="flash" aria-live="polite">
+      <span class="flash-inner">
+        <span class="flash-face flash-front">
+          <small id="flashNum"></small>
+          <span class="flash-q" id="flashQ"></span>
+          <em>Tap to see the answer</em>
+        </span>
+        <span class="flash-face flash-back">
+          <small id="flashLabel"></small>
+          <ul id="flashA"></ul>
+          <span class="flash-note" id="flashNote"></span>
+        </span>
+      </span>
+    </button>
+
+    <div class="deck-buttons" id="deckButtons" hidden>
+      <button type="button" class="btn btn-ghost" data-right="no">Still learning</button>
+      <button type="button" class="btn btn-primary" data-right="yes">I knew it</button>
+    </div>
+    <div class="deck-nav">
+      <button type="button" class="linklike" id="deckPrev">← Previous</button>
+      <button type="button" class="linklike" id="deckSkip">Skip →</button>
+    </div>
+
+    <div class="deck-done" id="deckDone" hidden>
+      <h2>You finished this set.</h2>
+      <p><span id="doneKnown">0</span> you knew · <span id="doneLearning">0</span> still learning</p>
+      <a href="" class="btn btn-ghost">Go through it again</a>
+      <a href="{% url 'study:home' %}" class="btn btn-primary">Back to your study program</a>
+    </div>
+  </div>
+
+  <form id="markForm" hidden>{% csrf_token %}</form>
+  {{ deck|json_script:"deck-data" }}
+  <script>
+  (function () {
+    var deck = JSON.parse(document.getElementById('deck-data').textContent);
+    var box = document.getElementById('deck');
+    var flash = document.getElementById('flash');
+    var buttons = document.getElementById('deckButtons');
+    var done = document.getElementById('deckDone');
+    var token = document.querySelector('#markForm input[name=csrfmiddlewaretoken]').value;
+    var at = 0, known = 0, learning = 0;
+
+    function show() {
+      if (at >= deck.length) {
+        flash.hidden = true; buttons.hidden = true;
+        box.querySelector('.deck-nav').hidden = true; box.querySelector('.deck-count').hidden = true;
+        document.getElementById('doneKnown').textContent = known;
+        document.getElementById('doneLearning').textContent = learning;
+        done.hidden = false;
+        return;
+      }
+      var card = deck[at];
+      flash.classList.remove('flipped');
+      buttons.hidden = true;
+      document.getElementById('deckPos').textContent = at + 1;
+      document.getElementById('flashNum').textContent = 'Question ' + card.number;
+      document.getElementById('flashQ').textContent = card.text;
+      document.getElementById('flashLabel').textContent = card.label;
+      var list = document.getElementById('flashA');
+      list.innerHTML = '';
+      card.answers.forEach(function (a) { var li = document.createElement('li'); li.textContent = a; list.appendChild(li); });
+      // Make the card tall enough to show every answer without scrolling.
+      var tall = Math.max(300, 130 + card.answers.length * 36) + 'px';
+      flash.style.minHeight = tall;
+      flash.querySelector('.flash-inner').style.minHeight = tall;
+      var note = card.note || '';
+      if (card.changes) note = (note ? note + ' ' : '') + 'This answer can change, so check it again before your interview.';
+      document.getElementById('flashNote').textContent = note;
+    }
+    flash.addEventListener('click', function () {
+      flash.classList.toggle('flipped');
+      buttons.hidden = !flash.classList.contains('flipped');
+    });
+    buttons.addEventListener('click', function (e) {
+      var right = e.target.getAttribute('data-right');
+      if (!right) return;
+      var card = deck[at];
+      var body = new FormData();
+      body.append('csrfmiddlewaretoken', token);
+      body.append('question', card.id);
+      body.append('right', right);
+      fetch(box.getAttribute('data-mark-url'), { method: 'POST', body: body, credentials: 'same-origin' });
+      if (right === 'yes') known++; else learning++;
+      at++; show();
+    });
+    document.getElementById('deckSkip').addEventListener('click', function () { at++; show(); });
+    document.getElementById('deckPrev').addEventListener('click', function () { if (at > 0) { at--; show(); } });
+    document.addEventListener('keydown', function (e) {
+      if (done.hidden === false) return;
+      if (e.key === ' ' || e.key === 'Enter') { if (document.activeElement !== flash) { e.preventDefault(); flash.click(); } }
+      if (e.key === 'ArrowRight') { at++; show(); }
+      if (e.key === 'ArrowLeft' && at > 0) { at--; show(); }
+    });
+    show();
+  })();
+  </script>
+  {% endif %}
+{% endblock %}

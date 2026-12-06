@@ -141,6 +141,8 @@ def return_for_changes(case):
     if gate:
         gate.status = CaseStep.Status.AVAILABLE
         gate.save(update_fields=["status"])
+    from cases.notifications import send_returned_for_changes
+    send_returned_for_changes(case)
 
 def reopen_self_certified(case):
     """Non-review tiers only: un-certify so the client can edit documents again.
@@ -203,3 +205,83 @@ def client_can_edit_documents(case):
         return True
     # Self-serve tiers keep editing rights after certifying (no attorney to invalidate).
     return case.status == Case.Status.ACTIVE and not case.package.tier.includes_document_review
+
+
+# --- Upgrading to a higher package ---------------------------------------------
+
+def _filing_done(case):
+    """True once the client's application has been filed (the review-gated
+    "File" step is complete). After that there is nothing left to upgrade."""
+    return case.steps.filter(
+        template__requires_review_to_unlock=True, status=CaseStep.Status.COMPLETE,
+    ).exists()
+
+
+def upgrade_options(case):
+    """The higher packages this client can move up to, each with the amount
+    to pay: the difference between the two packages' current prices.
+    Returns a list of (package, difference in cents), lowest first."""
+    from catalog.models import Package
+    app = case.application_type
+    if app.firm_files or case.options.exists() or _filing_done(case):
+        return []
+    current = case.package
+    higher = (Package.objects
+              .filter(application_type=app, is_active=True,
+                      tier__level__gt=current.tier.level)
+              .select_related("tier").order_by("tier__level"))
+    return [(p, p.price_cents - current.price_cents) for p in higher
+            if p.price_cents > current.price_cents]
+
+
+def apply_upgrade(case, new_package):
+    """Move a case up to a higher package after the difference has been paid.
+
+    * The case gets the steps the new package adds (the attorney meeting),
+      opened only if the step before them is already complete.
+    * Moving from a package without attorney review to one with it: anything
+      the client certified on their own goes back to "gathering", and the
+      File step is locked again, so an attorney reviews before filing.
+    Nothing the client uploaded or completed is removed."""
+    from catalog.models import WorkflowStepTemplate
+    old_tier, new_tier = case.package.tier, new_package.tier
+    case.package = new_package
+    case.save(update_fields=["package"])
+
+    gains_review = new_tier.includes_document_review and not old_tier.includes_document_review
+    if gains_review:
+        if case.status == Case.Status.ACTIVE:
+            case.status = Case.Status.GATHERING
+            case.save(update_fields=["status"])
+            gate = _step(case, gate=True)
+            if gate:
+                gate.status = CaseStep.Status.AVAILABLE
+                gate.completed_at = None
+                gate.save(update_fields=["status", "completed_at"])
+        case.steps.filter(
+            template__requires_review_to_unlock=True,
+            status__in=(CaseStep.Status.AVAILABLE, CaseStep.Status.IN_PROGRESS),
+        ).update(status=CaseStep.Status.LOCKED)
+
+    # Steps the new package includes that this case does not have yet.
+    templates = WorkflowStepTemplate.objects.filter(
+        application_type=case.application_type).order_by("order")
+    if new_tier.included_meetings == 0 and not new_tier.includes_representation:
+        templates = templates.filter(requires_attorney_meeting=False)
+    chosen = set(case.options.values_list("id", flat=True))
+    have = set(case.steps.values_list("template_id", flat=True))
+    for template in templates:
+        if template.id in have:
+            continue
+        if template.only_for_option_id and template.only_for_option_id not in chosen:
+            continue
+        previous = (case.steps.filter(template__order__lt=template.order)
+                    .order_by("-template__order").first())
+        ready = previous is None or previous.status == CaseStep.Status.COMPLETE
+        CaseStep.objects.create(
+            case=case, template=template,
+            status=CaseStep.Status.AVAILABLE if ready else CaseStep.Status.LOCKED,
+        )
+    from cases.notifications import send_upgraded
+    send_upgraded(case)
+

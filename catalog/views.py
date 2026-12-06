@@ -36,7 +36,6 @@ def application_detail(request, slug):
     return render(request, "applications/detail.html", {
         "app": app,
         "steps": app.step_templates.order_by("order"),
-        "forms": app.official_forms.filter(is_active=True).order_by("order"),
         "packages": list(_packages_for(app)),
         "other_applications": [a for a in _public_applications() if a.pk != app.pk],
     })

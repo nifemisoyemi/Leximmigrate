@@ -1,0 +1,7 @@
+Hi {{ user.first_name }},
+
+{{ summary }}
+
+To fix them, log in to your portal and open My Documents.
+
+— The LexImmigrate team

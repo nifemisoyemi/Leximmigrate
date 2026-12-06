@@ -29,7 +29,7 @@ class Command(BaseCommand):
                 includes_interview_coaching=False, includes_representation=False,
             ),
             Tier.Level.ENHANCED: dict(
-                name="Enhanced", tagline="Full preparation, side by side with your attorney",
+                name="Enhanced", tagline="Full preparation for your USCIS interview",
                 included_meetings=2, includes_document_review=True,
                 includes_interview_coaching=True, includes_representation=False,
             ),
@@ -236,12 +236,7 @@ class Command(BaseCommand):
              "The officer picks up to 20 questions from a list of 128 possible ones "
              "(all published in advance, so you can study them). You pass as soon "
              "as you get 12 right — so sometimes the officer stops asking before "
-             "reaching 20.\n\n"
-             "{% if case.package.tier.includes_interview_coaching %}"
-             "Your package includes interview prep with your attorney — you'll "
-             "practice the format together and go over the civics questions "
-             "before your actual interview."
-             "{% endif %}",
+             "reaching 20.",
              [("128 civics questions & answers (2025 test)", "https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf"),
               ("Civics flash cards (printable)", "https://www.uscis.gov/sites/default/files/document/flash-cards/M-623_red.pdf"),
               ("100 civics questions with audio", "https://www.uscis.gov/citizenship/find-study-materials-and-resources/study-for-the-test/100-civics-questions-and-answers-with-mp3-audio-english-version"),
@@ -285,6 +280,8 @@ class Command(BaseCommand):
             obj.resource_cards.all().delete()
             for i, (label, url) in enumerate(cards):
                 ResourceCard.objects.create(step=obj, order=i, label=label, url=url)
+        # The interview step is where clients study for the test.
+        WorkflowStepTemplate.objects.filter(application_type=n400, order=8).update(is_study_step=True)
 
         # --- Packages: N-400 x each tier, 4-package restructure (Aug meeting).
         # update_or_create ON PURPOSE this time: the restructure must overwrite

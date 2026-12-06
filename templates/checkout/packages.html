@@ -28,7 +28,7 @@
         {% if package.id == recommended_id and packages|length > 1 %}<span class="flag">Recommended for you</span>{% endif %}
         <div class="name">{{ package.tier.name }}</div>
         {% if package.display_tagline %}<div class="who">{{ package.display_tagline }}</div>{% endif %}
-        <div class="price">{{ package.price_display }} <span>one-time</span></div>
+        <div class="price">{% if package.has_intro_price %}<s class="price-was">{{ package.regular_price_display }}</s> {% endif %}{{ package.price_display }} <span>one-time</span>{% if package.has_intro_price %} <em class="price-intro">Introductory price</em>{% endif %}</div>
         {% include "_package_features.html" %}
         <a href="{% url 'checkout:confirm' package.id %}" class="btn {% if package.id == recommended_id %}btn-primary{% else %}btn-ghost{% endif %}">Choose {{ package.tier.name }}</a>
       </div>

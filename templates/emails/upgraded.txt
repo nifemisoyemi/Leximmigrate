@@ -1,0 +1,7 @@
+Hi {{ user.first_name }},
+
+{{ summary }}
+
+To see your updated steps, log in to your portal.
+
+— The LexImmigrate team

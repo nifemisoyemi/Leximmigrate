@@ -92,5 +92,15 @@
     {% endfor %}
   </ol>
 
+  {% if upgrade_offer %}
+  <div class="upgrade-offer">
+    <div>
+      <span class="nc-label">Want more help?</span>
+      <p>Upgrade to <strong>{{ upgrade_offer.package.tier.name }}</strong> for {{ upgrade_offer.difference }}. {{ upgrade_offer.package.display_tagline }}.</p>
+    </div>
+    <a href="{% url 'portal:upgrade' %}" class="btn btn-ghost btn-sm">{% if upgrade_offer.more %}See upgrade options{% else %}See the upgrade{% endif %}</a>
+  </div>
+  {% endif %}
+
   {% include "portal/_welcome.html" %}
 {% endblock %}

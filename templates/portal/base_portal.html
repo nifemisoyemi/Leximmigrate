@@ -27,6 +27,14 @@
 
 <div class="app-shell">
   <aside class="app-side">
+    {% if nav_cases %}
+    <div class="side-cases">
+      <span class="side-cases-label">Your services</span>
+      {% for c in nav_cases %}
+        <a class="side-case{% if c.id == nav_case.id %} on{% endif %}" href="{% url 'portal:switch_case' c.id %}" title="{{ c.application_type.display_name }}">{{ c.application_type.display_name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
     <nav aria-label="Portal">
       <a class="side-link{% if active == 'case' %} on{% endif %}" href="{% url 'portal:dashboard' %}" title="Your Case">
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a2 2 0 0 1 2-2h12l2 3-2 3H6"/><path d="M4 14h12l2 3-2 3H4"/></svg></span>
@@ -72,6 +80,7 @@
       </a>
     </nav>
     <div class="side-foot">
+      <a href="{% url 'quiz:start' %}">+ Add another service</a>
       <a href="{% url 'home' %}">← Back to main site</a>
     </div>
   </aside>

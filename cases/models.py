@@ -279,6 +279,12 @@ class Payment(models.Model):
     # What the client chose at checkout (copied to the Case when it is created).
     options = models.ManyToManyField("catalog.ServiceOption", blank=True, related_name="payments")
 
+    # Set only for an UPGRADE payment: the existing case that moves up to
+    # `package` once this payment is confirmed. `amount_cents` is then the
+    # difference between the two packages, and `case` stays empty.
+    upgrade_for = models.ForeignKey(Case, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="upgrade_payments")
+
     @property
     def amount_display(self):
         return f"${self.amount_cents / 100:,.0f}"

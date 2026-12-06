@@ -21,7 +21,8 @@ class TierAdmin(admin.ModelAdmin):
 
 @admin.register(Package)
 class PackageAdmin(admin.ModelAdmin):
-    list_display = ("application_type", "tier", "price_display", "is_active", "stripe_price_id")
+    list_display = ("application_type", "tier", "price_display", "regular_price_display",
+                    "is_recommended", "is_active", "stripe_price_id")
     list_filter = ("application_type", "tier", "is_active")
 
 

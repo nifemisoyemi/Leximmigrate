@@ -47,7 +47,6 @@
           <span class="inc-num">{{ forloop.counter }}</span>
           <div>
             <h3>{{ step.title }}</h3>
-            <p>{{ step.description }}</p>
             {% if step.requires_attorney_meeting %}<span class="inc-tag">Packages with attorney help</span>{% endif %}
           </div>
         </li>
@@ -55,28 +54,6 @@
     </ol>
   </div>
 </section>
-
-<!-- FORMS -->
-{% if forms %}
-<section>
-  <div class="wrap split">
-    <div class="sec-head">
-      <span class="eyebrow">The paperwork</span>
-      <h2>The forms involved.</h2>
-      <p>Your portal tells you exactly which forms you need and links you to the current official version.{% if forms|length > 1 %} Most people only need the first one.{% endif %}</p>
-    </div>
-    <ul class="form-rows">
-      {% for form in forms %}
-        <li>
-          <span class="form-code">{{ form.code }}</span>
-          <span class="form-name">{{ form.name }}</span>
-          <span class="form-when">{% if form.group == "main" %}Everyone{% elif form.group == "paper" %}Only if you file by mail{% elif form.group == "after" %}After you file{% else %}Only if it applies{% endif %}</span>
-        </li>
-      {% endfor %}
-    </ul>
-  </div>
-</section>
-{% endif %}
 
 <!-- PACKAGES -->
 <section id="packages" class="band-sky">
@@ -88,15 +65,16 @@
       <p>A one-time purchase, non-refundable.</p>
       {% else %}
       <h2>Choose how much help you want.</h2>
-      <p>All packages are one-time purchases and non-refundable. Government filing fees are separate and are paid directly to USCIS.</p>
+      <p>All packages are one-time purchases and non-refundable. Prices do not include government filing fees, which you pay directly to USCIS.</p>
       {% endif %}
     </div>
     <div class="tiers{% if packages|length == 4 %} tiers-4{% endif %}">
       {% for package in packages %}
-      <div class="tier">
+      <div class="tier{% if package.is_recommended %} featured{% endif %}">
+        {% if package.is_recommended %}<span class="flag">Recommended</span>{% endif %}
         <div class="name">{{ package.tier.name }}</div>
         {% if package.display_tagline %}<div class="who">{{ package.display_tagline }}</div>{% endif %}
-        <div class="price">{{ package.price_display }} <span>one-time</span></div>
+        <div class="price">{% if package.has_intro_price %}<s class="price-was">{{ package.regular_price_display }}</s> {% endif %}{{ package.price_display }} <span>one-time</span>{% if package.has_intro_price %} <em class="price-intro">Introductory price</em>{% endif %}</div>
         {% if app.options.all %}
           <p class="who" style="margin-top:6px">Starting price. You choose the agencies:</p>
           <ul class="option-prices">
@@ -109,7 +87,7 @@
           </ul>
         {% endif %}
         {% include "_package_features.html" %}
-        <a href="{% url 'quiz:intro' app.slug %}" class="btn btn-ghost">Start here</a>
+        <a href="{% url 'quiz:intro' app.slug %}" class="btn {% if package.is_recommended %}btn-primary{% else %}btn-ghost{% endif %}">Start here</a>
       </div>
       {% endfor %}
     </div>

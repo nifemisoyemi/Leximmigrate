@@ -34,7 +34,7 @@
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="complete">
         <button type="submit" class="btn btn-primary btn-lg">
-          {% if represented %}I've reviewed this step{% else %}My form is ready{% endif %}
+          Mark this step as complete
         </button>
       </form>
       <p class="doc-submit-note">Next: gather your documents. {% if case.application_type.firm_files %}Our team checks your form and documents together, then sends your request.{% elif not represented %}Your form and documents are reviewed together before you file.{% endif %}</p>

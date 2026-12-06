@@ -1,0 +1,32 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Practice test result — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'study:home' %}" class="portal-back">← Back to your study program</a>
+  <span class="eyebrow">Practice test result</span>
+  <h1 class="app-h1">{% if test.passed %}You passed.{% else %}Not yet. Keep going.{% endif %}</h1>
+  <p class="app-sub">You got <strong>{{ test.score }} of {{ test.total }}</strong> right. You need {{ test.pass_mark }} to pass.</p>
+
+  <div class="study-actions" style="margin:20px 0 6px">
+    <form method="post" action="{% url 'study:test_start' %}">{% csrf_token %}
+      {% if test.short_version %}<input type="hidden" name="version" value="short">{% endif %}
+      <button type="submit" class="btn btn-primary">Take another test</button>
+    </form>
+    {% if missed %}<a href="{% url 'study:cards' %}?only=learning" class="btn btn-ghost">Study the ones I missed</a>{% endif %}
+  </div>
+
+  {% if missed %}
+  <h2 class="study-h2">Questions to review</h2>
+  <ul class="study-missed">
+    {% for question in missed %}
+      <li>
+        <h3>{{ question.text }}</h3>
+        <ul>{% for answer in question.answer_list %}<li>{{ answer }}</li>{% endfor %}</ul>
+      </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <div class="step-card" style="margin-top:18px"><p>You answered every question correctly.</p></div>
+  {% endif %}
+{% endblock %}

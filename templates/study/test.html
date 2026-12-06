@@ -1,0 +1,38 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Practice test — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'study:home' %}" class="portal-back">← Save and leave the test</a>
+  <span class="eyebrow">Practice test · Question {{ position }} of {{ test.total }}</span>
+  <div class="pp-track study-test-track"><span style="width:{{ pct }}%"></span></div>
+
+  <div class="test-card">
+    <h1 class="test-q">{{ question.text }}</h1>
+    <p class="app-sub">Say your answer out loud, as you would to the officer. Then check it.</p>
+
+    <button type="button" class="btn btn-ghost" id="reveal">Show the answer</button>
+
+    <div id="answer" hidden>
+      <small class="test-any">{{ question.answers_label }}</small>
+      <ul class="test-answers">
+        {% for answer in question.answer_list %}<li>{{ answer }}</li>{% endfor %}
+      </ul>
+      {% if question.note %}<p class="study-small">{{ question.note }}</p>{% endif %}
+      {% if question.answer_changes %}<p class="study-small">This answer can change, so check it again before your interview.</p>{% endif %}
+      <form method="post" class="test-mark">{% csrf_token %}
+        <input type="hidden" name="question" value="{{ question.id }}">
+        <span>Did you get it right?</span>
+        <button type="submit" name="right" value="no" class="btn btn-ghost">No</button>
+        <button type="submit" name="right" value="yes" class="btn btn-primary">Yes</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('reveal').addEventListener('click', function () {
+      this.hidden = true;
+      document.getElementById('answer').hidden = false;
+    });
+  </script>
+{% endblock %}

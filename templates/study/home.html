@@ -1,0 +1,87 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Study program — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'portal:resources' %}" class="portal-back">← Back to Study Resources</a>
+  <span class="eyebrow">Study program</span>
+  <h1 class="app-h1">Get ready for your civics test.</h1>
+  <p class="app-sub">At your interview, an officer asks you up to {{ rules.ASKED }} questions out loud from a list of {{ summary.total }}. You pass by answering {{ rules.PASS_MARK }} correctly. Practice here the same way: say your answer, then check it.</p>
+
+  {% if not summary.total %}
+    <div class="step-card" style="margin-top:22px"><p>Your study questions are being prepared. Please check back soon. In the meantime, the official materials are on <a href="{% url 'portal:resources' %}" style="color:var(--brand);font-weight:600">Study Resources</a>.</p></div>
+  {% else %}
+
+  <div class="study-top">
+    <div class="study-score">
+      <div class="study-ring" style="--pct:{{ summary.pct }}"><span>{{ summary.pct }}%</span></div>
+      <div>
+        <strong>{{ summary.known }} of {{ summary.total }}</strong> questions learned
+        <small>{{ summary.learning }} still learning · {{ passes }} practice test{{ passes|pluralize }} passed</small>
+      </div>
+    </div>
+    <div class="study-actions">
+      <a href="{% url 'study:cards' %}" class="btn btn-primary">Study flashcards</a>
+      {% if summary.learning %}<a href="{% url 'study:cards' %}?only=learning" class="btn btn-ghost">Review the ones I missed</a>{% endif %}
+    </div>
+  </div>
+
+  <h2 class="study-h2">Your plan</h2>
+  <ol class="study-plan">
+    <li class="{% if summary.known == summary.total %}done{% endif %}">
+      <span class="sp-num">1</span>
+      <div><h3>Learn each topic</h3><p>Go through the flashcards one topic at a time until you know every card.</p></div>
+    </li>
+    <li class="{% if summary.known and not summary.learning %}done{% endif %}">
+      <span class="sp-num">2</span>
+      <div><h3>Review the ones you missed</h3><p>Cards you mark “Still learning” are saved for you. Come back to them until none are left.</p></div>
+    </li>
+    <li class="{% if passes >= 3 %}done{% endif %}">
+      <span class="sp-num">3</span>
+      <div><h3>Pass 3 practice tests</h3><p>Each practice test asks {{ rules.ASKED }} questions picked at random, just like the real one. You have passed {{ passes }} so far.</p></div>
+    </li>
+  </ol>
+
+  <h2 class="study-h2">Flashcards by topic</h2>
+  <div class="study-sections">
+    {% for section in summary.sections %}
+    <a class="study-section" href="{% url 'study:cards' %}?section={{ section.name|urlencode }}">
+      <div class="ss-head"><h3>{{ section.name }}</h3><span>{{ section.known }} of {{ section.total }}</span></div>
+      <div class="pp-track"><span style="width:{{ section.pct }}%"></span></div>
+    </a>
+    {% endfor %}
+  </div>
+
+  <h2 class="study-h2">Practice test</h2>
+  <div class="step-card study-test-card">
+    {% if unfinished %}
+      <p>You have a practice test in progress ({{ unfinished.answered }} of {{ unfinished.total }} answered).</p>
+      <a href="{% url 'study:test' unfinished.id %}" class="btn btn-primary" style="margin-top:12px">Continue my test</a>
+    {% else %}
+      <p><strong>{{ rules.ASKED }} questions, picked at random.</strong> You need {{ rules.PASS_MARK }} right to pass. Nothing is timed.</p>
+      <form method="post" action="{% url 'study:test_start' %}" style="margin-top:14px">{% csrf_token %}
+        <button type="submit" class="btn btn-primary">Start a practice test</button>
+      </form>
+      <form method="post" action="{% url 'study:test_start' %}" style="margin-top:12px">{% csrf_token %}
+        <input type="hidden" name="version" value="short">
+        <p class="study-small">Are you 65 or older, with a green card for 20 years or more? You take a shorter test: {{ rules.ASKED_SHORT }} questions from a special list, and {{ rules.PASS_MARK_SHORT }} right to pass.
+          <button type="submit" class="linklike">Start the shorter test</button> ·
+          <a href="{% url 'study:cards' %}?only=starred">Study that list</a></p>
+      </form>
+    {% endif %}
+  </div>
+
+  {% if tests %}
+  <h2 class="study-h2">Your recent tests</h2>
+  <ul class="study-history">
+    {% for t in tests %}
+      <li><a href="{% url 'study:result' t.id %}">
+        <span>{{ t.finished_at|date:"M j, Y" }}{% if t.short_version %} · shorter test{% endif %}</span>
+        <b class="{% if t.passed %}ok{% else %}no{% endif %}">{{ t.score }} of {{ t.total }} · {% if t.passed %}Passed{% else %}Not yet{% endif %}</b>
+      </a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% endif %}
+{% endblock %}

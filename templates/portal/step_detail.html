@@ -17,8 +17,13 @@
     {% endif %}
     
     {% if step.template.requires_review_to_unlock and packet_ready %}
-      <div class="step-note">
-        Everything you've prepared is in your <a href="{% url 'portal:packet' %}">filing packet</a> — open it for the exact filing steps and a one-click download.
+      <a href="{% url 'portal:packet' %}" class="btn btn-primary" style="margin-top:18px">Open my filing packet</a>
+    {% endif %}
+
+    {% if is_study_step %}
+      <div class="step-links">
+        {% if has_study_program %}<a href="{% url 'study:home' %}" class="btn btn-primary">Open my study program</a>{% endif %}
+        <a href="{% url 'portal:resources' %}" class="btn btn-ghost">Official study materials</a>
       </div>
     {% endif %}
 
@@ -52,7 +57,7 @@
     {% endif %}
   </div>
 
-  {% if step.template.resource_cards.all %}
+  {% if step.template.resource_cards.all and not is_study_step %}
     <h2 class="portal-h2" style="margin-top:30px">Helpful links</h2>
     <div class="resource-cards">
       {% for card in step.template.resource_cards.all %}

@@ -1,11 +1,17 @@
 from cases import services
-from cases.models import Case
+from cases.selection import client_cases, current_case
+
 
 def packet_status(request):
+    """Sidebar state for the case the client is looking at, plus the list of
+    their cases for the "Your services" switcher."""
     if not request.user.is_authenticated:
         return {}
-    case = Case.objects.filter(client=request.user).order_by("-created_at").first()
+    case = current_case(request)
+    cases = list(client_cases(request.user)) if case else []
     return {
         "nav_packet_ready": bool(case and services.packet_ready(case)),
         "nav_unread_messages": case.messages.filter(read_at__isnull=True).count() if case else 0,
+        "nav_case": case,
+        "nav_cases": cases if len(cases) > 1 else [],
     }

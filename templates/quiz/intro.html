@@ -30,7 +30,7 @@
       {% endif %}
       <a href="{% url 'quiz:begin_app' app.slug %}" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">{% if app.firm_files %}Start{% else %}Start the eligibility check{% endif %}</a>
       {% if user.is_authenticated %}
-        <p class="auth-alt">Don't need to retake the quiz? <a href="{% url 'accounts:home' %}">Back to my packages</a></p>
+        {% if has_result %}<p class="auth-alt">Don't need to retake the quiz? <a href="{% url 'checkout:packages' %}">Back to my packages</a></p>{% else %}<p class="auth-alt"><a href="{% url 'accounts:home' %}">Back to my account</a></p>{% endif %}
       {% else %}
         <p class="auth-alt">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
       {% endif %}

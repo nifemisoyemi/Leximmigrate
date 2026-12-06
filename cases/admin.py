@@ -68,7 +68,8 @@ class CaseAdmin(admin.ModelAdmin):
     def return_to_client(self, request, queryset):
         for case in queryset:
             services.return_for_changes(case)
-        self.message_user(request, f"Returned {queryset.count()} case(s) to the client.")
+        self.message_user(request, f"Returned {queryset.count()} case(s). Each client has "
+                                   "been told their checklist is open again.")
 
     @admin.action(description="Mark our current step as done (e.g. request filed) and notify the client")
     def complete_firm_step(self, request, queryset):
@@ -123,7 +124,23 @@ class DocumentAdmin(admin.ModelAdmin):
             obj.status = Document.Status.APPROVED
             obj.reviewed_by = request.user
             obj.reviewed_at = timezone.now()
+        # Editing one document and setting it to "Needs revision" (or changing
+        # the note on one that already is) tells the client, the same as the
+        # "Mark selected 'needs revision'" action on the list page does.
+        notify_revision = bool(
+            change and obj.status == Document.Status.NEEDS_REVISION
+            and ("status" in form.changed_data or "review_note" in form.changed_data)
+        )
+        if notify_revision:
+            from django.utils import timezone
+            obj.reviewed_by = obj.reviewed_by or request.user
+            obj.reviewed_at = timezone.now()
         super().save_model(request, obj, form, change)
+        if notify_revision:
+            from cases.notifications import send_needs_revision
+            send_needs_revision(obj)
+            self.message_user(request, "The client has been told this document needs "
+                                       "changes (a message in their portal and an email).")
         if is_new and obj.category.is_firm_provided:
             from cases.notifications import send_records_ready
             send_records_ready(obj)
@@ -149,6 +166,8 @@ class DocumentAdmin(admin.ModelAdmin):
         from cases.notifications import send_needs_revision
         for doc in queryset:
             send_needs_revision(doc)
+        self.message_user(request, f"{queryset.count()} document(s) marked. Each client "
+                                   "has been told (a message in their portal and an email).")
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):

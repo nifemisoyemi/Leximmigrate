@@ -344,7 +344,15 @@ def contact(request):
 def _recommended_package(state):
     if state.get("disqualified"):
         return None
-    base = state.get("base_level") or Tier.Level.DIY
+    base = state.get("base_level")
+    if not base:
+        # No preference given ("I'm not sure"): start from the package the
+        # firm marks as recommended for this application, if there is one.
+        marked = (Package.objects
+                  .filter(application_type__code=_app_code(state),
+                          is_active=True, is_recommended=True)
+                  .select_related("tier").first())
+        base = marked.tier.level if marked else Tier.Level.DIY
     flags = state.get("flag_score", 0)
     if flags >= 3:
         escalation = Tier.Level.FULL_SERVICE

@@ -6,8 +6,23 @@
   <span class="eyebrow">Study resources</span>
   <h1 class="app-h1">Prepare for your English and civics test.</h1>
 
-  {% if has_access %}
-    <p class="app-sub">Official USCIS study materials for the 2025 civics test — the version used for everyone filing now.</p>
+  {% if has_coaching %}
+  <a class="study-promo" href="{% url 'study:home' %}">
+    <div><span class="nc-label">Included in your package</span>
+    <h3>Your study program: flashcards and practice tests</h3>
+    <p>Learn all the civics questions and take practice tests that work like the real one.</p></div>
+    <span class="btn btn-primary">Open</span>
+  </a>
+  {% else %}
+  <div class="study-promo locked">
+    <div><span class="nc-label">Enhanced and Full Service</span>
+    <h3>Study program: flashcards and practice tests</h3>
+    <p>Learn all the civics questions and take practice tests that work like the real one. Included with the Enhanced and Full Service packages.</p></div>
+    {% if can_upgrade %}<a href="{% url 'portal:upgrade' %}" class="btn btn-ghost">See upgrade options</a>{% endif %}
+  </div>
+  {% endif %}
+
+  <p class="app-sub">You can start studying any time, no matter which step you are on. These are the official USCIS study materials for the 2025 civics test, the version used for everyone filing now.</p>
 
     <div class="resource-cards" style="margin-top:22px">
       <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf" target="_blank" rel="noopener">
@@ -30,18 +45,11 @@
       </a>
     </div>
 
-    <div class="step-note" style="margin-top:26px">
-      Your package includes interview preparation with your attorney — you'll go over this material together before your interview, on top of studying on your own.
-    </div>
-  {% else %}
-    <div class="step-card">
-      <p>Study materials are included with the Enhanced and Full Service packages, alongside interview preparation with your attorney.</p>
-      <p style="margin-top:10px">You're welcome to study independently using USCIS's free public materials any time:</p>
-      <div class="resource-cards" style="margin-top:14px">
-        <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf" target="_blank" rel="noopener">
-          2025 civics test — official USCIS materials <span class="rc-arrow">↗</span>
-        </a>
-      </div>
-    </div>
-  {% endif %}
+  <div class="step-note" style="margin-top:26px">
+    {% if has_coaching %}
+      These are the official materials. Your study program above turns them into flashcards and practice tests.
+    {% else %}
+      These official materials are free for everyone to use.
+    {% endif %}
+  </div>
 {% endblock %}

@@ -167,7 +167,55 @@ I90_PROFILE = {
     ],
 }
 
-PROFILES = {"N-400": N400_PROFILE, "I-90": I90_PROFILE}
+_RECEIPT = ("You get a receipt notice.",
+            "It has your receipt number on it. Use the number to check your case any "
+            "time at <b>egov.uscis.gov</b>.")
+_FINGERPRINTS = ("You may get a fingerprint appointment.",
+                 "USCIS calls this a biometrics appointment. If they schedule one, bring "
+                 "the appointment notice and a photo ID.")
+_MOVE = ("If you move, tell USCIS right away.",
+         "Notices and cards are mailed to the address USCIS has for you. Change your "
+         "address at <b>uscis.gov/addresschange</b>.")
+
+DACA_PROFILE = {
+    "form": "I-821D",
+    "form_name": "Consideration of Deferred Action for Childhood Arrivals",
+    "page": "uscis.gov/i-821d",
+    "title": "How to file your DACA renewal",
+    "match": "match your last DACA approval notice",
+    "match_check": "My name, date of birth, and A-Number match my last DACA approval notice.",
+    "must_mail": "Send all three forms together: Form I-821D, Form I-765, and the "
+                 "Form I-765 worksheet. A renewal can be filed online or by mail.",
+    "after_filing": [
+        _RECEIPT, _FINGERPRINTS,
+        ("Your approval and new work permit arrive by mail.",
+         "Your current work permit is valid only until the date printed on it. It is "
+         "not extended while you wait."),
+        _MOVE,
+    ],
+}
+
+I765_PROFILE = {
+    "form": "I-765",
+    "form_name": "Application for Employment Authorization",
+    "page": "uscis.gov/i-765",
+    "title": "How to file your work permit application",
+    "match": "match your other immigration papers",
+    "match_check": "My name, date of birth, and A-Number (if I have one) match my "
+                   "other immigration papers.",
+    "must_mail": "Not every work permit category can be filed online. The form page "
+                 "at <b>uscis.gov/i-765</b> says which ones can. If yours cannot, "
+                 "file by mail.",
+    "after_filing": [
+        _RECEIPT, _FINGERPRINTS,
+        ("Your work permit arrives by mail.",
+         "When it comes, check that every detail on it is correct."),
+        _MOVE,
+    ],
+}
+
+PROFILES = {"N-400": N400_PROFILE, "I-90": I90_PROFILE,
+            "DACA": DACA_PROFILE, "I-765": I765_PROFILE}
 
 
 def _profile(case):

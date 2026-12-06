@@ -773,7 +773,7 @@ class WalkthroughChangesTests(TwoApplicationsBase):
         response = self.client.get(reverse("home"))
         for slug in ("citizenship", "green-card", "immigration-records"):
             self.assertContains(response, reverse("application_detail", args=[slug]))
-            self.assertContains(response, reverse("quiz:intro", args=[slug]))
+        self.assertContains(response, reverse("quiz:start"))     # one "Start here", not one per card
         self.assertNotContains(response, "Choose your level of support")
         self.assertNotContains(response, "Rockstar")            # the old package cards
         self.assertNotContains(response, "$620")                # no prices on the home page
@@ -1334,16 +1334,451 @@ class TimelineTests(TwoApplicationsBase):
 
 
 class ApplicationPagePolishTests(TwoApplicationsBase):
-    """The public application page lists its steps and its official forms."""
+    """The public application page: step titles only, and no list of forms
+    (the document checklist is part of what clients pay for)."""
 
-    def test_application_page_lists_the_forms_involved(self):
+    def test_application_page_shows_step_titles_without_descriptions_or_forms(self):
         call_command("seed_official_forms", verbosity=0)
         page = self.client.get(reverse("application_detail", args=[self.n400.slug]))
-        self.assertContains(page, "The forms involved.")
-        self.assertContains(page, "Application for Naturalization")
         self.assertContains(page, 'class="inc-list"')
-
-    def test_application_page_without_forms_hides_the_section(self):
-        self.n400.official_forms.all().delete()
-        page = self.client.get(reverse("application_detail", args=[self.n400.slug]))
+        first = self.n400.step_templates.order_by("order").first()
+        self.assertContains(page, first.title)
+        self.assertNotContains(page, first.description)
         self.assertNotContains(page, "The forms involved.")
+        self.assertNotContains(page, 'class="form-rows"')
+
+    def test_enhanced_card_mentions_the_study_program_only_for_citizenship(self):
+        page = self.client.get(reverse("application_detail", args=[self.n400.slug]))
+        self.assertContains(page, "Study program for the civics test")
+        page = self.client.get(reverse("application_detail", args=[self.i90.slug]))
+        self.assertNotContains(page, "Study program for the civics test")
+
+    def test_services_are_listed_as_rows_that_open_the_detail_page(self):
+        for name in ("home", "applications"):
+            page = self.client.get(reverse(name))
+            self.assertContains(page, 'class="svc-row"')
+            self.assertNotContains(page, "How it works &amp; pricing")
+            self.assertNotContains(page, "How it works &amp; packages")
+
+
+class NewServicesBase(TwoApplicationsBase):
+    """DACA renewal and the I-765 work permit (December 2026)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        call_command("seed_daca")
+        call_command("seed_i765")
+        cls.daca = ApplicationType.objects.get(code="DACA")
+        cls.i765 = ApplicationType.objects.get(code="I-765")
+
+    def take_quiz(self, slug, answers):
+        """Answer a quiz by (words in the question -> option value)."""
+        self.client.get(reverse("quiz:begin_app", args=[slug]))
+        for _ in range(20):
+            state = self.client.session[SESSION_KEY]
+            if state.get("disqualified") or not state.get("current_id"):
+                break
+            question = Question.objects.get(id=state["current_id"])
+            for keyword, value in answers.items():
+                if keyword in question.text.lower():
+                    option = question.options.get(value=value)
+                    self.client.post(reverse("quiz:question"), {"option": option.id})
+                    break
+            else:
+                self.fail(f"No test answer matches question: {question.text!r}")
+
+    def finish_quiz(self, slug, answers):
+        self.take_quiz(slug, answers)
+        self.client.post(reverse("quiz:contact"), {
+            "first_name": "Ana", "last_name": "Reyes",
+            "email": "ana@example.com", "phone": "5125550100",
+        })
+        return Lead.objects.latest("created_at")
+
+    DACA_CLEAN = {
+        "approved for daca before": "current", "when does your daca expire": "soon",
+        "arrested": "no", "left the united states": "no",
+        "immigration court": "no", "how much help": "unsure",
+    }
+    I765_CLEAN = {
+        "which of these describes you": "pending_green_card", "arrested": "no",
+        "immigration court": "no", "how much help": "unsure",
+    }
+
+
+class NewServicesTests(NewServicesBase):
+    def test_each_has_three_packages_with_the_firms_prices(self):
+        def prices(app):
+            return [(p.price_cents, p.regular_price_cents) for p in
+                    Package.objects.filter(application_type=app).order_by("tier__level")]
+        self.assertEqual(prices(self.daca), [(15000, 19900), (37500, 69500), (75000, 149900)])
+        self.assertEqual(prices(self.i765), [(12500, 18500), (32500, 54500), (60000, 136000)])
+
+    def test_attorney_review_is_the_recommended_package(self):
+        for app in (self.daca, self.i765):
+            recommended = Package.objects.filter(application_type=app, is_recommended=True)
+            self.assertEqual([p.tier.level for p in recommended], [Tier.Level.REVIEW])
+
+    def test_seeds_are_repeatable_and_keep_admin_prices(self):
+        package = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY)
+        package.price_cents = 19900
+        package.regular_price_cents = None
+        package.save()
+        call_command("seed_daca")
+        package.refresh_from_db()
+        self.assertEqual((package.price_cents, package.regular_price_cents), (19900, None))
+        self.assertEqual(Package.objects.filter(application_type=self.daca).count(), 3)
+        call_command("seed_daca", set_prices=True)
+        package.refresh_from_db()
+        self.assertEqual((package.price_cents, package.regular_price_cents), (15000, 19900))
+
+    def test_application_page_shows_intro_price_and_recommended(self):
+        page = self.client.get(reverse("application_detail", args=["daca-renewal"]))
+        self.assertContains(page, "$695")
+        self.assertContains(page, "$375")
+        self.assertContains(page, "Introductory price")
+        self.assertContains(page, ">Recommended<")
+        self.assertContains(page, "do not include government filing fees")
+        # The older services have no introductory price.
+        page = self.client.get(reverse("application_detail", args=["green-card"]))
+        self.assertNotContains(page, "Introductory price")
+
+    def test_both_appear_on_the_start_here_chooser(self):
+        page = self.client.get(reverse("quiz:start"))
+        self.assertContains(page, "Renew my DACA")
+        self.assertContains(page, "Get or renew my work permit")
+
+    # -- quiz ------------------------------------------------------------------
+
+    def test_first_time_daca_is_stopped(self):
+        self.take_quiz("daca-renewal", {"approved for daca before": "never"})
+        self.assertTrue(self.client.session[SESSION_KEY]["disqualified"])
+
+    def test_not_sure_gets_the_recommended_attorney_review(self):
+        lead = self.finish_quiz("daca-renewal", self.DACA_CLEAN)
+        self.assertEqual(lead.recommended_package.tier.level, Tier.Level.REVIEW)
+        self.assertEqual(lead.recommended_package.application_type, self.daca)
+
+    def test_choosing_diy_is_respected_when_nothing_is_flagged(self):
+        lead = self.finish_quiz("daca-renewal", dict(self.DACA_CLEAN, **{"how much help": "diy"}))
+        self.assertEqual(lead.recommended_package.tier.level, Tier.Level.DIY)
+
+    def test_an_arrest_pushes_daca_to_full_service(self):
+        lead = self.finish_quiz("daca-renewal", dict(
+            self.DACA_CLEAN, **{"arrested": "yes", "how much help": "diy"}))
+        self.assertEqual(lead.recommended_package.tier.level, Tier.Level.FULL_SERVICE)
+
+    def test_work_permit_sends_daca_holders_to_daca_renewal(self):
+        self.take_quiz("work-permit", {"which of these describes you": "daca"})
+        self.assertTrue(self.client.session[SESSION_KEY]["disqualified"])
+        self.assertContains(self.client.get(reverse("quiz:result")), "DACA Renewal")
+
+    def test_work_permit_clean_answers_recommend_attorney_review(self):
+        lead = self.finish_quiz("work-permit", self.I765_CLEAN)
+        self.assertEqual(lead.recommended_package.tier.level, Tier.Level.REVIEW)
+
+    # -- portal ----------------------------------------------------------------
+
+    def test_daca_diy_case_has_no_meeting_step_and_three_forms(self):
+        package = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY)
+        case = self.paid_case(package)
+        titles = [s.template.title for s in case.steps.order_by("template__order")]
+        self.assertNotIn("Meet with your attorney", titles)
+        self.assertEqual(len(titles), 6)
+        self.assertEqual(self.client.get(reverse("portal:dashboard")).status_code, 200)
+        case.steps.update(status="available")
+        page = self.client.get(reverse("portal:application"))
+        for code in ("I-821D", "I-765", "I-765WS"):
+            self.assertContains(page, code)
+        self.assertEqual(self.client.get(reverse("portal:documents")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("portal:forms")).status_code, 200)
+
+    def test_work_permit_review_case_and_filing_guide(self):
+        package = Package.objects.get(application_type=self.i765, tier__level=Tier.Level.REVIEW)
+        case = self.paid_case(package)
+        self.assertEqual(case.steps.count(), 7)
+        pdf = packet_guide.build_guide_pdf(case)
+        self.assertTrue(bytes(pdf[:4]) == b"%PDF")
+        for app_case, title in ((case, "work permit"),):
+            self.assertIn(title, packet_guide._profile(app_case)["title"])
+
+
+class UpgradeTests(NewServicesBase):
+    """A client can move up to a higher package by paying the difference."""
+
+    def daca_case(self, level):
+        package = Package.objects.get(application_type=self.daca, tier__level=level)
+        return self.paid_case(package)
+
+    def pay_upgrade(self, case, level, session_id="cs_test_upgrade"):
+        target = Package.objects.get(application_type=case.application_type, tier__level=level)
+        fake = mock.Mock(id=session_id, url="https://stripe.example/pay")
+        with mock.patch("stripe.checkout.Session.create", return_value=fake) as create:
+            response = self.client.post(reverse("portal:upgrade"),
+                                        {"package": target.id, "acknowledge": "yes"})
+        return target, create, response
+
+    def confirm(self, session_id="cs_test_upgrade"):
+        _fulfill({"id": session_id, "payment_status": "paid", "payment_intent": "pi_up"})
+
+    def test_the_page_offers_higher_packages_at_the_price_difference(self):
+        case = self.daca_case(Tier.Level.DIY)
+        dashboard = self.client.get(reverse("portal:dashboard"))
+        self.assertContains(dashboard, "Want more help?")
+        self.assertContains(dashboard, "Attorney Review</strong> for $225")
+        page = self.client.get(reverse("portal:upgrade"))
+        self.assertContains(page, "Attorney Review")
+        self.assertContains(page, "$225")          # 375 - 150
+        self.assertContains(page, "$600")          # 750 - 150
+        self.assertEqual(services.upgrade_options(case)[0][1], 22500)
+
+    def test_stripe_is_charged_only_the_difference(self):
+        case = self.daca_case(Tier.Level.DIY)
+        target, create, response = self.pay_upgrade(case, Tier.Level.REVIEW)
+        self.assertEqual(response.status_code, 302)
+        item = create.call_args.kwargs["line_items"][0]["price_data"]
+        self.assertEqual(item["unit_amount"], 22500)
+        payment = Payment.objects.get(stripe_checkout_session_id="cs_test_upgrade")
+        self.assertEqual((payment.amount_cents, payment.upgrade_for, payment.package),
+                         (22500, case, target))
+        # Nothing changes until Stripe confirms.
+        case.refresh_from_db()
+        self.assertEqual(case.package.tier.level, Tier.Level.DIY)
+
+    def test_the_box_must_be_ticked(self):
+        case = self.daca_case(Tier.Level.DIY)
+        target = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW)
+        with mock.patch("stripe.checkout.Session.create") as create:
+            page = self.client.post(reverse("portal:upgrade"), {"package": target.id})
+        create.assert_not_called()
+        self.assertContains(page, "non-refundable")
+        self.assertFalse(Payment.objects.filter(upgrade_for=case).exists())
+
+    def test_confirmed_upgrade_changes_the_package_and_adds_the_meeting_step(self):
+        case = self.daca_case(Tier.Level.DIY)
+        self.assertEqual(case.steps.count(), 6)
+        self.pay_upgrade(case, Tier.Level.REVIEW)
+        self.confirm()
+        self.confirm()                               # Stripe retries: no double effect
+        case.refresh_from_db()
+        self.assertEqual(case.package.tier.level, Tier.Level.REVIEW)
+        self.assertEqual(case.steps.count(), 7)
+        meeting = case.steps.get(template__requires_attorney_meeting=True)
+        self.assertEqual(meeting.status, "locked")
+        self.assertEqual(Case.objects.filter(client=case.client).count(), 1)
+        self.assertTrue(case.messages.filter(subject__icontains="upgraded").exists())
+        done = self.client.get(reverse("portal:upgrade_done") + "?session_id=cs_test_upgrade")
+        self.assertContains(done, "You now have Attorney Review")
+        self.assertEqual(self.client.get(reverse("portal:dashboard")).status_code, 200)
+
+    def test_self_certified_work_goes_back_for_attorney_review(self):
+        case = self.daca_case(Tier.Level.DIY)
+        case.steps.filter(template__order__lt=3).update(status="complete", completed_at=timezone.now())
+        gate = case.steps.get(template__is_document_gate=True)
+        gate.status = "available"
+        gate.save()
+        services.self_certify(case)
+        case.refresh_from_db()
+        file_step = case.steps.get(template__requires_review_to_unlock=True)
+        self.assertEqual((case.status, file_step.status), ("active", "available"))
+        self.pay_upgrade(case, Tier.Level.REVIEW)
+        self.confirm()
+        case.refresh_from_db()
+        file_step.refresh_from_db()
+        gate.refresh_from_db()
+        self.assertEqual(case.status, "gathering")
+        self.assertEqual(gate.status, "available")
+        self.assertEqual(file_step.status, "locked")
+
+    def test_no_upgrade_after_filing_or_from_the_top_package(self):
+        case = self.daca_case(Tier.Level.FULL_SERVICE)
+        self.assertEqual(services.upgrade_options(case), [])
+        self.assertNotContains(self.client.get(reverse("portal:dashboard")), "Want more help?")
+
+    def test_no_upgrade_once_the_application_is_filed(self):
+        case = self.daca_case(Tier.Level.DIY)
+        case.steps.filter(template__requires_review_to_unlock=True).update(status="complete")
+        self.assertEqual(services.upgrade_options(case), [])
+
+    def test_another_clients_package_cannot_be_chosen(self):
+        case = self.daca_case(Tier.Level.DIY)
+        other = Package.objects.get(application_type=self.n400, tier__level=Tier.Level.FULL_SERVICE)
+        with mock.patch("stripe.checkout.Session.create") as create:
+            self.client.post(reverse("portal:upgrade"), {"package": other.id, "acknowledge": "yes"})
+        create.assert_not_called()
+
+
+class DecemberFollowUpTests(TwoApplicationsBase):
+    """Notes after the Dec 5 test round: the form button, revision notices,
+    and Study Resources open to everyone."""
+
+    review_case = MessagesAndNavigationTests.review_case
+    add_doc = MessagesAndNavigationTests.add_doc
+    submit_documents = MessagesAndNavigationTests.submit_documents
+
+    def test_completing_the_form_step_goes_to_the_next_step(self):
+        case = self.review_case()
+        self.add_doc(case, "n400.pdf", form_code="N-400")
+        page = self.client.get(reverse("portal:application"))
+        self.assertContains(page, "Mark this step as complete")
+        self.assertNotContains(page, "My form is ready")
+        response = self.client.post(reverse("portal:application"), {"action": "complete"})
+        gate = case.steps.get(template__is_document_gate=True)
+        self.assertRedirects(response, reverse("portal:step", args=[gate.id]),
+                             fetch_redirect_response=False)
+
+    def test_editing_one_document_to_needs_revision_notifies_the_client(self):
+        case = self.review_case()
+        self.submit_documents(case)
+        doc = case.documents.filter(category__is_form=False).first()
+        staff = User.objects.create_superuser("boss@example.com", "boss@example.com", "Str0ng!Pass")
+        self.client.force_login(staff)
+        mail.outbox.clear()
+        before = case.messages.count()
+        self.client.post(reverse("admin:cases_document_change", args=[doc.id]), {
+            "status": "needs_revision", "review_note": "The photo is blurry.",
+            "reviewed_by": "", "reviewed_at_0": "", "reviewed_at_1": "",
+        })
+        doc.refresh_from_db()
+        self.assertEqual(doc.status, "needs_revision")
+        self.assertEqual(case.messages.count(), before + 1)
+        newest = case.messages.order_by("-created_at").first()
+        self.assertIn("blurry", newest.body)
+        self.assertEqual(len(mail.outbox), 1)
+        # Saving again without changing anything does not notify twice.
+        self.client.post(reverse("admin:cases_document_change", args=[doc.id]), {
+            "status": "needs_revision", "review_note": "The photo is blurry.",
+            "reviewed_by": doc.reviewed_by_id or "", "reviewed_at_0": "", "reviewed_at_1": "",
+        })
+        self.assertEqual(case.messages.count(), before + 1)
+
+    def test_returning_a_case_to_the_client_posts_a_message(self):
+        case = self.review_case()
+        self.submit_documents(case)
+        doc = case.documents.filter(category__is_form=False).first()
+        doc.status, doc.review_note = "needs_revision", "Wrong year."
+        doc.save()
+        before = case.messages.count()
+        services.return_for_changes(case)
+        self.assertEqual(case.messages.count(), before + 1)
+        newest = case.messages.order_by("-created_at").first()
+        self.assertEqual(newest.subject, "Your documents need changes")
+        self.assertIn("Wrong year.", newest.body)
+        self.assertContains(self.client.get(reverse("portal:dashboard")), "Your documents need changes")
+
+    def test_study_resources_are_open_to_every_package_at_any_step(self):
+        package = Package.objects.get(application_type=self.n400, tier__level=Tier.Level.DIY)
+        self.paid_case(package, email="diy@example.com")     # brand new case, step 1
+        page = self.client.get(reverse("portal:resources"))
+        self.assertContains(page, "You can start studying any time")
+        self.assertContains(page, "128 civics questions")
+        self.assertContains(page, "Civics practice test")
+        self.assertContains(page, "See upgrade options")
+
+
+class DecemberNotesTests(NewServicesBase):
+    """Dec 5 evening notes: several services per client, a second upgrade,
+    and clearer buttons on the File and interview steps."""
+
+    def buy(self, user, package, session_id):
+        payment = Payment.objects.create(user=user, package=package,
+                                         amount_cents=package.price_cents,
+                                         stripe_checkout_session_id=session_id)
+        _fulfill({"id": session_id, "payment_status": "paid", "payment_intent": "pi"})
+        return Case.objects.get(client=user, application_type=package.application_type)
+
+    def test_a_client_can_buy_a_second_service_and_switch_between_them(self):
+        n400 = Package.objects.get(application_type=self.n400, tier__level=Tier.Level.DIY)
+        first = self.paid_case(n400)
+        user = first.client
+        # Go through checkout for DACA while logged in.
+        self.finish_quiz("daca-renewal", self.DACA_CLEAN)
+        self.client.force_login(user)
+        daca = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY)
+        session = self.client.session
+        session["checkout"] = {"package_id": daca.id}
+        session.save()
+        page = self.client.get(reverse("checkout:pay"))
+        self.assertEqual(page.status_code, 200)            # not bounced to the portal
+        second = self.buy(user, daca, "cs_second")
+        self.assertEqual(user.cases.count(), 2)
+
+        dashboard = self.client.get(reverse("portal:dashboard"))
+        self.assertEqual(dashboard.context["case"], second)       # newest by default
+        self.assertContains(dashboard, "Your services")
+        self.client.get(reverse("portal:switch_case", args=[first.id]))
+        dashboard = self.client.get(reverse("portal:dashboard"))
+        self.assertEqual(dashboard.context["case"], first)
+        self.assertEqual(self.client.get(reverse("portal:documents")).context["case"], first)
+
+    def test_the_same_service_cannot_be_bought_twice(self):
+        daca = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY)
+        case = self.paid_case(daca)
+        session = self.client.session
+        session["checkout"] = {"package_id": Package.objects.get(
+            application_type=self.daca, tier__level=Tier.Level.REVIEW).id}
+        session.save()
+        self.assertRedirects(self.client.get(reverse("checkout:pay")), reverse("portal:dashboard"))
+        self.assertEqual(case.client.cases.count(), 1)
+
+    def test_another_clients_case_cannot_be_opened(self):
+        mine = self.paid_case(Package.objects.get(application_type=self.daca,
+                                                  tier__level=Tier.Level.DIY))
+        other = self.paid_case(Package.objects.get(application_type=self.i765,
+                                                   tier__level=Tier.Level.DIY),
+                               email="other@example.com")
+        self.assertEqual(self.client.get(reverse("portal:switch_case", args=[mine.id])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("portal:dashboard")).context["case"], other)
+
+    def test_one_service_shows_no_switcher(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        self.assertNotContains(self.client.get(reverse("portal:dashboard")), "Your services")
+
+    def test_after_one_upgrade_the_next_package_is_still_offered(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca,
+                                                  tier__level=Tier.Level.DIY))
+        review = Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW)
+        services.apply_upgrade(case, review)
+        case.refresh_from_db()
+        options = services.upgrade_options(case)
+        self.assertEqual([(p.tier.level, d) for p, d in options], [(Tier.Level.FULL_SERVICE, 37500)])
+        dashboard = self.client.get(reverse("portal:dashboard"))
+        self.assertContains(dashboard, "Full Service</strong> for $375")
+
+    def test_file_step_has_a_filing_packet_button(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca,
+                                                  tier__level=Tier.Level.DIY))
+        case.steps.filter(template__order__lt=3).update(status="complete", completed_at=timezone.now())
+        gate = case.steps.get(template__is_document_gate=True)
+        gate.status = "available"
+        gate.save()
+        for category in case.application_type.document_categories.filter(is_required=True):
+            Document.objects.create(case=case, category=category, original_filename="a.pdf",
+                                    file="x/a.pdf", size_bytes=1, status="uploaded")
+        services.self_certify(case)
+        file_step = case.steps.get(template__requires_review_to_unlock=True)
+        page = self.client.get(reverse("portal:step", args=[file_step.id]))
+        self.assertContains(page, "Open my filing packet")
+
+    def test_interview_step_links_to_the_study_program(self):
+        case = self.paid_case(Package.objects.get(application_type=self.n400,
+                                                  tier__level=Tier.Level.ENHANCED))
+        step = case.steps.get(template__is_study_step=True)
+        step.status = "available"
+        step.save()
+        page = self.client.get(reverse("portal:step", args=[step.id]))
+        self.assertContains(page, "Open my study program")
+        self.assertContains(page, "Official study materials")
+        self.assertNotContains(page, "interview prep with your attorney")
+
+    def test_interview_step_for_diy_links_to_materials_only(self):
+        case = self.paid_case(Package.objects.get(application_type=self.n400,
+                                                  tier__level=Tier.Level.DIY))
+        step = case.steps.get(template__is_study_step=True)
+        step.status = "available"
+        step.save()
+        page = self.client.get(reverse("portal:step", args=[step.id]))
+        self.assertNotContains(page, "Open my study program")
+        self.assertContains(page, "Official study materials")
+

@@ -165,8 +165,6 @@ def help_me(request):
 @login_required
 def pay(request):
     """Order summary + the button that starts Stripe Checkout."""
-    if request.user.cases.exists():
-        return redirect("portal:dashboard")         # Phase 1: one case per client
     state = request.session.get(CHECKOUT_KEY)
     if not state:
         return redirect("checkout:packages")
@@ -175,6 +173,17 @@ def pay(request):
         Package.objects.select_related("tier", "application_type"),
         id=state["package_id"], is_active=True,
     )
+
+    # A client can buy several services, but only one case per service. If
+    # they already have this one, show it (to get more help on it, they
+    # upgrade from inside the portal).
+    existing = request.user.cases.filter(application_type=package.application_type).first()
+    if existing:
+        from cases.selection import set_current_case
+        set_current_case(request, existing)
+        messages.info(request, f"You already have {package.application_type.display_name}. "
+                               "Here is your case.")
+        return redirect("portal:dashboard")
 
     # Choices made on the confirm page (e.g. agencies). A package that has
     # choices cannot be paid for without at least one.
@@ -241,6 +250,10 @@ def success(request):
         # Funnel complete: downstream session state is no longer needed.
         for key in (CHECKOUT_KEY, HELP_SENT_KEY):
             request.session.pop(key, None)
+        # Open the portal on the case that was just bought.
+        if payment.case_id:
+            from cases.selection import set_current_case
+            set_current_case(request, payment.case)
 
     return render(request, "checkout/success.html", {"payment": payment, "paid": paid})
 
@@ -283,6 +296,20 @@ def _fulfill(session):
         .first()
     )
     if payment is None or payment.status == Payment.Status.PAID:
+        return
+
+    # An upgrade: the client already has a case and paid the difference to
+    # move it up to a higher package.
+    if payment.upgrade_for_id:
+        with transaction.atomic():
+            payment.status = Payment.Status.PAID
+            payment.paid_at = timezone.now()
+            payment.stripe_payment_intent_id = session["payment_intent"] or ""
+            payment.save()
+            from cases import services
+            services.apply_upgrade(payment.upgrade_for, payment.package)
+            from cases.notifications import send_receipt
+            send_receipt(payment)
         return
 
     with transaction.atomic():

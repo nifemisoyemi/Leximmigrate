@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "quiz",
     "checkout",
     "portal",
+    "study",
     "anymail",
 ]
 
@@ -151,7 +152,10 @@ LOGOUT_REDIRECT_URL = "/"
 
 # --- Email config --------------------------------------------------------
 # (DEFAULT_FROM_EMAIL is set once, in the Email block near the top.)
-FIRM_NOTIFICATION_EMAIL = "leads@leximmigrate.test"
+# Where "New lead" notices go. Set FIRM_NOTIFICATION_EMAIL in .env to a real
+# inbox the firm reads. Left empty, no lead notice is sent (nothing is ever
+# sent to a made-up address, because bounces hurt the sending reputation).
+FIRM_NOTIFICATION_EMAIL = env("FIRM_NOTIFICATION_EMAIL", default="")
 
 # --- Production hardening (active only when DEBUG=False) -------------------
 if not DEBUG:
