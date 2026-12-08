@@ -5,6 +5,7 @@ app's behavior never depends on an email actually sending.
 """
 
 import logging
+from pathlib import Path
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -25,7 +26,7 @@ def _html_paragraphs(text):
             if i:
                 # A long line that was only wrapped to fit the text file flows
                 # on; a short line ("Amount charged: $150") keeps its own row.
-                html += " " if len(lines[i - 1]) > 55 else "<br>"
+                html += " " if len(lines[i - 1]) > 40 else "<br>"
             html += escape(line)
         out.append(html)
     return out
@@ -44,17 +45,23 @@ def _send(to_email, subject, template_name, context, *, button=None, attachments
         from django.core.mail import EmailMultiAlternatives
         text = render_to_string(f"emails/{template_name}.txt", context)
         site = settings.SITE_URL
+        message = EmailMultiAlternatives(
+            subject=subject, body=text, from_email=settings.DEFAULT_FROM_EMAIL, to=[to_email],
+        )
+        # The logo travels inside the email itself, so it shows on every
+        # server (even the password-protected staging site) and offline.
+        logo_src = ""
+        logo_path = Path(settings.BASE_DIR) / "static" / "img" / "logo.png"
+        if logo_path.exists():
+            from anymail.message import attach_inline_image_file
+            logo_src = "cid:" + attach_inline_image_file(message, str(logo_path))
         html = render_to_string("emails/_layout.html", {
             "subject": subject,
             "paragraphs": _html_paragraphs(text),
             "button_label": button[0] if button else "",
             "button_url": f"{site}{button[1]}" if button else "",
-            # Email programs can only load a logo from a public https address.
-            "logo_url": f"{site}/static/img/logo-mark.png" if site.startswith("https://") else "",
+            "logo_src": logo_src,
         })
-        message = EmailMultiAlternatives(
-            subject=subject, body=text, from_email=settings.DEFAULT_FROM_EMAIL, to=[to_email],
-        )
         message.attach_alternative(html, "text/html")
         for name, content, mime in attachments or []:
             if content:

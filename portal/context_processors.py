@@ -1,3 +1,5 @@
+from django.conf import settings
+
 from cases import services
 from cases.selection import client_cases, current_case
 
@@ -14,4 +16,5 @@ def packet_status(request):
         "nav_unread_messages": case.messages.filter(read_at__isnull=True).count() if case else 0,
         "nav_case": case,
         "nav_cases": cases if len(cases) > 1 else [],
+        "nav_assistant": getattr(settings, "ASSISTANT_MODE", "off") == "clients",
     }

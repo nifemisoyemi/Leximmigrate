@@ -3,13 +3,9 @@
 {% block title %}Study program — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <div class="crumbs">
-    {% if study_step %}<a href="{% url 'portal:step' study_step.id %}">← Back to the step: {{ study_step.template.title }}</a>
-    {% else %}<a href="{% url 'portal:dashboard' %}">← Back to your case</a>{% endif %}
-    <a href="{% url 'portal:resources' %}">Official study materials</a>
-  </div>
+  <a href="{% url 'portal:resources' %}" class="portal-back">← Back to the study materials</a>
   <span class="eyebrow">Study program</span>
-  <h1 class="app-h1">Get ready for your civics test.</h1>
+  <h1 class="app-h1">Get ready for your civics test</h1>
   <p class="app-sub">At your interview, an officer asks you up to {{ rules.ASKED }} questions out loud from a list of {{ summary.total }}. You pass by answering {{ rules.PASS_MARK }} correctly. Practice here the same way: say your answer, then check it.</p>
 
   {% if not summary.total %}

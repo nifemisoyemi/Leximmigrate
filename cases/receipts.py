@@ -41,7 +41,7 @@ def build_receipt_pdf(payment):
             c.drawString(left, y - 18, "LexImmigrate")
         c.setFillColorRGB(*GREY)
         c.setFont("Helvetica", 10)
-        c.drawRightString(right, y - 6, "RECEIPT")
+        c.drawRightString(right, y - 6, "Receipt")
         c.setFillColorRGB(*NAVY)
         c.setFont("Helvetica-Bold", 12)
         c.drawRightString(right, y - 22, receipt_number(payment))
@@ -54,7 +54,7 @@ def build_receipt_pdf(payment):
         def pair(label, value, x, top):
             c.setFillColorRGB(*GREY)
             c.setFont("Helvetica", 9)
-            c.drawString(x, top, label.upper())
+            c.drawString(x, top, label)
             c.setFillColorRGB(*NAVY)
             c.setFont("Helvetica", 11.5)
             c.drawString(x, top - 16, value)
@@ -78,8 +78,8 @@ def build_receipt_pdf(payment):
         y -= 20
         c.setFillColorRGB(*GREY)
         c.setFont("Helvetica", 9)
-        c.drawString(left, y, "DESCRIPTION")
-        c.drawRightString(right, y, "AMOUNT")
+        c.drawString(left, y, "Description")
+        c.drawRightString(right, y, "Amount")
         y -= 24
         package = payment.package
         if payment.upgrade_for_id:

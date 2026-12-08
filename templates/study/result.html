@@ -5,7 +5,7 @@
 {% block portal %}
   <a href="{% url 'study:home' %}" class="portal-back">← Back to your study program</a>
   <span class="eyebrow">Practice test result</span>
-  <h1 class="app-h1">{% if test.passed %}You passed.{% else %}Not yet. Keep going.{% endif %}</h1>
+  <h1 class="app-h1">{% if test.passed %}You passed{% else %}Not yet. Keep going{% endif %}</h1>
   <p class="app-sub">You got <strong>{{ test.score }} of {{ test.total }}</strong> right. You need {{ test.pass_mark }} to pass.</p>
 
   <div class="study-actions" style="margin:20px 0 6px">

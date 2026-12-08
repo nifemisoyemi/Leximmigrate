@@ -36,13 +36,9 @@
     </div>
     {% endif %}
     <nav aria-label="Portal">
-      <a class="side-link{% if active == 'case' %} on{% endif %}" href="{% url 'portal:dashboard' %}" title="Your Case">
+      <a class="side-link{% if active == 'case' %} on{% endif %}" href="{% url 'portal:dashboard' %}" title="My Case">
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4a2 2 0 0 1 2-2h12l2 3-2 3H6"/><path d="M4 14h12l2 3-2 3H4"/></svg></span>
-        <span class="side-label">Your Case</span>
-      </a>
-      <a class="side-link{% if active == 'forms' %} on{% endif %}" href="{% url 'portal:forms' %}" title="Download Forms">
-        <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span>
-        <span class="side-label">Download Forms</span>
+        <span class="side-label">My Case</span>
       </a>
       {% if case.application_type.has_application_step %}
       <a class="side-link{% if active == 'my_forms' %} on{% endif %}" href="{% url 'portal:my_forms' %}" title="My Forms">
@@ -53,6 +49,10 @@
       <a class="side-link{% if active == 'my_documents' %} on{% endif %}" href="{% url 'portal:my_documents' %}" title="My Documents">
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8"/></svg></span>
         <span class="side-label">My Documents</span>
+      </a>
+      <a class="side-link{% if active == 'forms' %} on{% endif %}" href="{% url 'portal:forms' %}" title="Download Forms">
+        <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span>
+        <span class="side-label">Download Forms</span>
       </a>
       {% if nav_packet_ready %}
       <a class="side-link{% if active == 'packet' %} on{% endif %}" href="{% url 'portal:packet' %}" title="Filing packet">
@@ -74,6 +74,12 @@
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>{% if nav_unread_messages %}<i class="side-dot" aria-hidden="true"></i>{% endif %}</span>
         <span class="side-label">Messages{% if nav_unread_messages %} <b class="side-count">{{ nav_unread_messages }}</b>{% endif %}</span>
       </a>
+      {% if nav_assistant %}
+      <a class="side-link{% if active == 'assistant' %} on{% endif %}" href="{% url 'assistant:ask' %}" title="Ask a question">
+        <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
+        <span class="side-label">Ask a question</span>
+      </a>
+      {% endif %}
       <a class="side-link{% if active == 'help' %} on{% endif %}" href="{% url 'portal:help' %}" title="Get Help">
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span>
         <span class="side-label">Get Help</span>

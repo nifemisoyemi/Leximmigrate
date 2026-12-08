@@ -3,8 +3,10 @@
 {% block title %}Study Resources — LexImmigrate{% endblock %}
 
 {% block portal %}
+  {% if study_step %}<a href="{% url 'portal:step' study_step.id %}" class="portal-back">← Back to the step: {{ study_step.template.title }}</a>
+  {% else %}<a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to my case</a>{% endif %}
   <span class="eyebrow">Study resources</span>
-  <h1 class="app-h1">Prepare for your English and civics test.</h1>
+  <h1 class="app-h1">Prepare for your English and civics test</h1>
 
   {% if has_coaching %}
   <a class="study-promo" href="{% url 'study:home' %}">
@@ -22,8 +24,9 @@
   </div>
   {% endif %}
 
-  <p class="app-sub">You can start studying any time, no matter which step you are on. These are the official USCIS study materials for the 2025 civics test, the version used for everyone filing now.</p>
+  <p class="app-sub">You can start studying any time, no matter which step you are on. The test has two parts: an <strong>English test</strong> (reading, writing and speaking) and a <strong>civics test</strong> (U.S. history and government). These are the official USCIS materials for both.</p>
 
+  <h2 class="study-h2" style="margin-top:26px">Civics test</h2>
     <div class="resource-cards" style="margin-top:22px">
       <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/questions-and-answers/2025-Civics-Test-128-Questions-and-Answers.pdf" target="_blank" rel="noopener">
         128 civics questions &amp; answers (2025 test) <span class="rc-arrow">↗</span>
@@ -44,6 +47,30 @@
         What happens at the interview <span class="rc-arrow">↗</span>
       </a>
     </div>
+
+  <h2 class="study-h2" style="margin-top:30px">English test</h2>
+  <div class="english-parts">
+    <div><h3>Reading</h3><p>You read 1 of up to 3 sentences out loud. Every word used is on the official reading list.</p></div>
+    <div><h3>Writing</h3><p>You write 1 of up to 3 sentences the officer reads to you. Every word used is on the official writing list.</p></div>
+    <div><h3>Speaking</h3><p>The officer judges your spoken English during the interview, while going over your application with you.</p></div>
+  </div>
+  <div class="resource-cards" style="margin-top:14px">
+    <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/guides/reading_vocab_largeprint.pdf" target="_blank" rel="noopener">
+      Reading test word list (large print) <span class="rc-arrow">↗</span>
+    </a>
+    <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/guides/writing_vocab_largeprint.pdf" target="_blank" rel="noopener">
+      Writing test word list (large print) <span class="rc-arrow">↗</span>
+    </a>
+    <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/guides/M-715_reading.pdf" target="_blank" rel="noopener">
+      Reading flash cards (printable PDF) <span class="rc-arrow">↗</span>
+    </a>
+    <a class="resource-card" href="https://www.uscis.gov/sites/default/files/document/guides/M-715_writing.pdf" target="_blank" rel="noopener">
+      Writing flash cards (printable PDF) <span class="rc-arrow">↗</span>
+    </a>
+    <a class="resource-card" href="https://www.uscis.gov/citizenship-resource-center/resources-for-educational-programs/prepare-for-the-naturalization-interview-and-test" target="_blank" rel="noopener">
+      Practice for the interview and speaking test <span class="rc-arrow">↗</span>
+    </a>
+  </div>
 
   <div class="step-note" style="margin-top:26px">
     {% if has_coaching %}

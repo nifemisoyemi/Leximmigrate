@@ -1,7 +1,7 @@
 {% extends "portal/base_portal.html" %}
 
 {% block portal %}
-  <h1 class="app-h1">{{ request.user.first_name }}, welcome to your {{ case.application_type.journey_label|default:"case" }}.</h1>
+  <h1 class="app-h1">{{ request.user.first_name }}, welcome to your {{ case.application_type.journey_label|default:"case" }}</h1>
   <p class="app-sub">{{ case.package.tier.name }} · {{ case.application_type.display_name }}{% if case.options.all %} ({% for option in case.options.all %}{{ option.code }}{% if not forloop.last %}, {% endif %}{% endfor %}){% endif %}</p>
 
   {% for message in unread_messages %}

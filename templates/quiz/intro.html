@@ -7,7 +7,7 @@
   <div class="wrap auth-wrap" style="max-width:640px">
     <div><a href="{% url 'quiz:start' %}" class="portal-back">← Choose something else</a></div>
     <span class="eyebrow">{{ app.display_name }}{% if not app.firm_files %} · free eligibility check{% endif %}</span>
-    <h2>{% if app.firm_files %}Let's get started — it takes about a minute.{% else %}Find out where you stand — in about two minutes.{% endif %}</h2>
+    <h2>{% if app.firm_files %}Let's get started — it takes about a minute{% else %}Find out where you stand — in about two minutes{% endif %}</h2>
     {% if app.summary %}<p class="auth-lead" style="margin-top:10px">{{ app.summary }}</p>{% endif %}
     <div class="auth-card" style="margin-top:18px">
       {% if app.firm_files %}

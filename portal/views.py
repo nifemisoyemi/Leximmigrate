@@ -756,6 +756,8 @@ def resources(request):
         "case": case,
         "active": "resources",
         "has_coaching": case.package.tier.includes_interview_coaching,
+        "study_step": (case.steps.select_related("template")
+                       .filter(template__is_study_step=True).exclude(status="locked").first()),
         "can_upgrade": bool(services.upgrade_options(case)),
     })
 

@@ -6,7 +6,7 @@
 <section>
   <div class="wrap confirm-wrap">
     <span class="eyebrow">One thing to confirm</span>
-    <h2>You've chosen {% if options %}the {{ package.application_type.display_name }}{% else %}{{ package.tier.name }}{% endif %}.</h2>
+    <h2>You've chosen {% if options %}the {{ package.application_type.display_name }}{% else %}{{ package.tier.name }}{% endif %}</h2>
     <div class="confirm-card">
       <div class="price"><b id="total" style="font-weight:inherit">{{ total_display }}</b> <span>one-time</span></div>
       {% if package.display_tagline %}<p class="who">{{ package.display_tagline }}</p>{% endif %}

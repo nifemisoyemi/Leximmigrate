@@ -601,7 +601,7 @@ class RecordsRequestTests(TwoApplicationsBase):
     def test_public_page_shows_one_flat_price(self):
         response = self.client.get(reverse("application_detail", args=["immigration-records"]))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "One flat price.")
+        self.assertContains(response, "One flat price")
         self.assertContains(response, "$250")
         self.assertContains(response, "+$100")                  # the FBI add-on
         self.assertEqual(len(response.context["packages"]), 1)
@@ -626,7 +626,7 @@ class RecordsRequestTests(TwoApplicationsBase):
         self.finish_quiz()
         response = self.client.get(reverse("checkout:packages"))
         self.assertEqual(len(response.context["packages"]), 1)
-        self.assertContains(response, "One flat price.")
+        self.assertContains(response, "One flat price")
         self.assertNotContains(response, "Recommended for you")
         self.assertEqual(self.client.get(
             reverse("checkout:confirm", args=[self.package().id])).status_code, 200)
@@ -1768,8 +1768,7 @@ class DecemberNotesTests(NewServicesBase):
         step.status = "available"
         step.save()
         page = self.client.get(reverse("portal:step", args=[step.id]))
-        self.assertContains(page, "Open my study program")
-        self.assertContains(page, "Official study materials")
+        self.assertContains(page, "Open the study materials")
         self.assertNotContains(page, "interview prep with your attorney")
 
     def test_interview_step_for_diy_links_to_materials_only(self):
@@ -1780,7 +1779,7 @@ class DecemberNotesTests(NewServicesBase):
         step.save()
         page = self.client.get(reverse("portal:step", args=[step.id]))
         self.assertNotContains(page, "Open my study program")
-        self.assertContains(page, "Official study materials")
+        self.assertContains(page, "Open the study materials")
 
 
 class EmailAndNoticeTests(NewServicesBase):
@@ -1795,11 +1794,13 @@ class EmailAndNoticeTests(NewServicesBase):
         self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
         receipt = next(m for m in mail.outbox if "receipt" in m.subject)
         html = receipt.alternatives[0][0]
-        self.assertIn("LEX<span", html)
+        self.assertIn('src="cid:', html)
         self.assertIn("Open my portal", html)
         self.assertIn("/portal/", html)
         self.assertIn("Amount charged", receipt.body)             # plain-text version kept
-        name, content, mime = receipt.attachments[0]
+        pdf = next(a for a in receipt.attachments
+                   if isinstance(a, tuple) and str(a[0]).endswith(".pdf"))
+        name, content, mime = pdf[:3]
         self.assertTrue(name.startswith("LexImmigrate-receipt-LX-") and name.endswith(".pdf"))
         self.assertEqual(mime, "application/pdf")
         self.assertEqual(bytes(content[:4]), b"%PDF")
@@ -1898,7 +1899,7 @@ class FinishTests(NewServicesBase):
         self.assertEqual(case.outcome, "approved")
         self.assertIsNotNone(case.outcome_reported_at)
         page = self.client.get(reverse("portal:finish"))
-        self.assertContains(page, "Congratulations, Ana.")
+        self.assertContains(page, "Congratulations, Ana")
         self.assertContains(page, 'id="confetti"')
         self.assertContains(self.client.get(reverse("portal:dashboard")), "You told us: <strong>Approved</strong>")
 
@@ -1906,7 +1907,7 @@ class FinishTests(NewServicesBase):
         case = self.finished_case()
         self.client.post(reverse("portal:finish"), {"outcome": "denied"})
         page = self.client.get(reverse("portal:finish"))
-        self.assertContains(page, "We are sorry to hear that.")
+        self.assertContains(page, "We are sorry to hear that")
         self.assertNotContains(page, 'id="confetti"')
 
     def test_waiting_can_be_updated_later_and_junk_is_ignored(self):
@@ -1970,3 +1971,73 @@ class AcuityTests(NewServicesBase):
         with mock.patch("cases.acuity.requests.get", side_effect=RuntimeError("down")):
             self.assertEqual(self.client.get(reverse("portal:appointments")).status_code, 200)
             self.assertEqual(self.client.get(reverse("portal:dashboard")).status_code, 200)
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="lex-test-media-"))
+class Dec7NotesTests(NewServicesBase):
+    """Dec 7 notes: step layout, sidebar, study flow, email logo, clean-up."""
+
+    def test_sidebar_reads_my_case_then_my_forms_then_my_documents(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        html = self.client.get(reverse("portal:dashboard")).content.decode()
+        order = [html.index(label) for label in
+                 (">My Case<", ">My Forms<", ">My Documents<", ">Download Forms<")]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn(">Your Case<", html)
+
+    def test_complete_button_sits_in_the_bottom_bar(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        first = case.steps.order_by("template__order").first()
+        html = self.client.get(reverse("portal:step", args=[first.id])).content.decode()
+        self.assertIn('class="doc-submit"', html)
+        self.assertGreater(html.index("Mark this step complete"), html.index('class="step-card"'))
+        self.assertNotIn('class="step-side"', html)
+
+    def test_study_flow_step_to_materials_to_program_and_back(self):
+        case = self.paid_case(Package.objects.get(application_type=self.n400,
+                                                  tier__level=Tier.Level.ENHANCED))
+        step = case.steps.get(template__is_study_step=True)
+        step.status = "available"
+        step.save()
+        page = self.client.get(reverse("portal:step", args=[step.id]))
+        self.assertContains(page, "Open the study materials")
+        self.assertNotContains(page, "Open my study program")
+        materials = self.client.get(reverse("portal:resources"))
+        self.assertContains(materials, reverse("portal:step", args=[step.id]))
+        self.assertContains(materials, reverse("study:home"))
+        self.assertContains(materials, "Writing test word list")
+        program = self.client.get(reverse("study:home"))
+        self.assertContains(program, "Back to the study materials")
+        self.assertNotContains(program, "Back to the step")
+
+    def test_emails_carry_the_logo_inside_them(self):
+        mail.outbox.clear()
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        receipt = next(m for m in mail.outbox if "receipt" in m.subject)
+        self.assertIn('src="cid:', receipt.alternatives[0][0])
+
+    def test_records_request_finish_has_confetti(self):
+        self.client.logout()
+        case = self.paid_case(Package.objects.filter(application_type__code="FOIA").first()
+                              or Package.objects.get(application_type=self.daca,
+                                                     tier__level=Tier.Level.DIY),
+                              email="foia-fin@example.com")
+        if not case.application_type.firm_files:
+            self.skipTest("records request not seeded in this test")
+        case.steps.update(status="complete")
+        self.assertContains(self.client.get(reverse("portal:finish")), 'id="confetti"')
+
+    def test_clear_test_data_needs_the_switch_and_keeps_staff(self):
+        from django.core.management.base import CommandError
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        staff = User.objects.create_user("st@example.com", "st@example.com", "Str0ng!Pass", is_staff=True)
+        with self.assertRaises(CommandError):
+            call_command("clear_test_data", yes=True)
+        with override_settings(ALLOW_TEST_DATA_RESET=True):
+            call_command("clear_test_data")                       # dry run
+            self.assertEqual(Case.objects.count(), 1)
+            call_command("clear_test_data", yes=True)
+        self.assertEqual(Case.objects.count(), 0)
+        self.assertEqual(Payment.objects.count(), 0)
+        self.assertEqual(list(User.objects.values_list("email", flat=True)), [staff.email])
+        self.assertTrue(ApplicationType.objects.filter(code="DACA").exists())

@@ -2,6 +2,7 @@
 
 {% block title %}Your application — LexImmigrate{% endblock %}
 
+{% load step_text %}
 {% block portal %}
   <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
   <span class="eyebrow">Step {{ step_number }} of {{ step_total }}</span>
@@ -12,7 +13,7 @@
   {% endfor %}{% endif %}
 
   <div class="step-card">
-    <div class="step-body">{{ rendered_body|linebreaks }}</div>
+    <div class="step-body">{{ rendered_body|step_html }}</div>
   </div>
 
   <h2 class="portal-h2" style="margin-top:34px">{% if represented %}Your form (optional){% else %}Your form{% endif %}</h2>
@@ -33,7 +34,7 @@
     {% if ready %}
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="complete">
-        <button type="submit" class="btn-complete">Mark this step complete</button>
+        <div class="doc-submit-row"><button type="submit" class="btn-complete">Mark this step complete</button></div>
       </form>
       <p class="doc-submit-note">Next: gather your documents. {% if case.application_type.firm_files %}Our team checks your form and documents together, then sends your request.{% elif not represented %}Your form and documents are reviewed together before you file.{% endif %}</p>
     {% else %}

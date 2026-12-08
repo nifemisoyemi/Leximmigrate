@@ -34,6 +34,17 @@ ACUITY_OWNER_ID = env("ACUITY_OWNER_ID", default="40327942")
 # Acuity -> Integrations -> API shows both values. Keep them in .env only.
 ACUITY_USER_ID = env("ACUITY_USER_ID", default="")
 ACUITY_API_KEY = env("ACUITY_API_KEY", default="")
+
+# AI assistant (see assistant/brain.py).
+#   off     = hidden from everyone
+#   staff   = only staff can try it, from the staff screen (the default)
+#   clients = clients see "Ask a question" in their portal
+# Only on the staging server: allows "python manage.py clear_test_data".
+ALLOW_TEST_DATA_RESET = env.bool("ALLOW_TEST_DATA_RESET", default=False)
+
+ASSISTANT_MODE = env("ASSISTANT_MODE", default="staff")
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+ASSISTANT_MODEL = env("ASSISTANT_MODEL", default="claude-haiku-5-5")
 # --- Email (Resend via django-anymail) --------------------------------------
 # All outbound email (receipts, review updates, password resets) goes through
 # Resend. The API key lives in .env as RESEND_API_KEY.
@@ -72,6 +83,7 @@ INSTALLED_APPS = [
     "portal",
     "study",
     "staff",
+    "assistant",
     "anymail",
 ]
 

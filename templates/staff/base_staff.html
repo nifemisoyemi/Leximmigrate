@@ -15,6 +15,7 @@
   <span class="staff-badge">Staff</span>
   <nav>
     <a href="{% url 'staff:queue' %}">Cases</a>
+    <a href="{% url 'assistant:staff_test' %}">AI assistant</a>
     {% if user.is_superuser %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
     <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button type="submit" class="lang">Log out</button></form>
   </nav>

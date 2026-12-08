@@ -5,7 +5,7 @@
 {% block portal %}
   <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
   <span class="eyebrow">Upgrade</span>
-  <h1 class="app-h1">Want more help? Upgrade your package.</h1>
+  <h1 class="app-h1">Want more help? Upgrade your package</h1>
   <p class="app-sub">You have <strong>{{ case.package.tier.name }}</strong> now. You only pay the difference, and everything you have already done stays in place.</p>
 
   {% if error %}<div class="step-note" style="margin-top:18px;background:#fbeaea;color:#8a2b2b">{{ error }}</div>{% endif %}

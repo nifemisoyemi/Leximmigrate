@@ -1,0 +1,42 @@
+{% extends "staff/base_staff.html" %}
+
+{% block title %}AI assistant — Staff{% endblock %}
+
+{% block staff %}
+  <a href="{% url 'staff:queue' %}" class="portal-back">← All cases</a>
+  <span class="eyebrow">AI assistant</span>
+  <h1 class="app-h1">Try the assistant before clients do</h1>
+  <p class="app-sub">Pick a case and ask what that client might ask. The assistant sees that case's service, package, steps and document checklist, and nothing that identifies the person.
+    Right now it is <strong>{% if mode == "clients" %}on for clients{% elif mode == "staff" %}visible to staff only{% else %}switched off{% endif %}</strong>.</p>
+
+  {% if not has_key %}<div class="staff-flash error">The assistant has no API key yet, so it will answer with its “can't answer right now” message. Add ANTHROPIC_API_KEY to the .env file.</div>{% endif %}
+
+  <section class="staff-panel">
+    <form method="post" class="staff-message">{% csrf_token %}
+      <label for="id_case"><strong>Ask as this client would</strong></label>
+      <select name="case" id="id_case" required>
+        {% for c in cases %}<option value="{{ c.id }}" {% if c.id == chosen %}selected{% endif %}>{{ c.client.first_name }} {{ c.client.last_name }} · {{ c.application_type.display_name }} · {{ c.package.tier.name }}</option>{% endfor %}
+      </select>
+      <textarea name="question" rows="3" maxlength="800" placeholder="For example: I was arrested in 2019, can I still apply?" required></textarea>
+      <button type="submit" class="btn btn-primary" style="align-self:flex-start">Ask the assistant</button>
+    </form>
+  </section>
+
+  <h2 class="study-h2">Questions and answers so far</h2>
+  {% for e in exchanges %}
+  <div class="staff-panel staff-exchange">
+    <div class="staff-doc-top">
+      <span class="doc-status">{% if e.by_staff %}Staff test{% else %}Client{% endif %}{% if e.case %} · {{ e.case.application_type.display_name }} · {{ e.case.package.tier.name }}{% endif %} · {{ e.created_at|date:"M j, g:i A" }}</span>
+      <span class="doc-status">{% if e.is_good is None %}Not reviewed{% elif e.is_good %}Marked good{% else %}Marked not good{% endif %}</span>
+    </div>
+    <p class="staff-q">{{ e.question }}</p>
+    <p class="staff-a">{{ e.answer|linebreaksbr }}</p>
+    <form method="post" class="staff-rate">{% csrf_token %}
+      <input type="hidden" name="action" value="rate"><input type="hidden" name="exchange" value="{{ e.id }}">
+      <button type="submit" name="good" value="yes" class="btn btn-ghost btn-sm">Good answer</button>
+      <button type="submit" name="good" value="no" class="btn btn-ghost btn-sm">Not good</button>
+    </form>
+  </div>
+  {% empty %}<p class="staff-empty">No questions yet.</p>
+  {% endfor %}
+{% endblock %}

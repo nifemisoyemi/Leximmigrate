@@ -1,0 +1,27 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Ask a question — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <span class="eyebrow">Assistant</span>
+  <h1 class="app-h1">Ask a question</h1>
+  <p class="app-sub">Ask about your steps, your documents, or how the portal works. The assistant gives general information. It is not a lawyer and cannot give legal advice.</p>
+
+  <div class="chat">
+    {% for e in exchanges %}
+      <div class="chat-q">{{ e.question }}</div>
+      <div class="chat-a">{{ e.answer|linebreaksbr }}</div>
+    {% empty %}
+      <div class="chat-empty">
+        <p>Some things you can ask:</p>
+        <ul><li>What do I do next?</li><li>Which documents am I still missing?</li><li>Where do I upload my form?</li></ul>
+      </div>
+    {% endfor %}
+  </div>
+
+  <form method="post" class="chat-form">{% csrf_token %}
+    <textarea name="question" rows="2" maxlength="800" placeholder="Type your question" required autofocus></textarea>
+    <button type="submit" class="btn btn-primary">Ask</button>
+  </form>
+  <p class="study-small">For questions about your own situation, use <a href="{% url 'portal:help' %}">Get Help</a> to reach the team. Please don't type ID numbers here.</p>
+{% endblock %}

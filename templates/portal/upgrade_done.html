@@ -5,7 +5,7 @@
 {% block portal %}
   {% if paid %}
     <span class="eyebrow">Upgrade confirmed</span>
-    <h1 class="app-h1">You now have {{ payment.package.tier.name }}.</h1>
+    <h1 class="app-h1">You now have {{ payment.package.tier.name }}</h1>
     <div class="step-card" style="margin-top:20px">
       <p>Your payment of <strong>{{ payment.amount_display }}</strong> is confirmed, and your case has been updated. Everything you already did is still here.</p>
       <a href="{% url 'portal:dashboard' %}" class="btn btn-primary" style="margin-top:16px">Go to your case</a>

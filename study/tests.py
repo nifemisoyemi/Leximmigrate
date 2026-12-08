@@ -124,7 +124,7 @@ class PracticeTestTests(StudyBase):
         self.assertIsNotNone(test.finished_at)
         self.assertEqual(len(set(test.question_ids)), 20)
         result = self.client.get(reverse("study:result", args=[test.id]))
-        self.assertContains(result, "You passed.")
+        self.assertContains(result, "You passed")
         self.assertEqual(len(result.context["missed"]), 8)
 
     def test_eleven_right_is_not_a_pass_and_missed_cards_are_saved(self):

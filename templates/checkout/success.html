@@ -7,7 +7,7 @@
   <div class="wrap confirm-wrap">
     {% if paid %}
       <span class="eyebrow">Payment confirmed</span>
-      <h2>Welcome aboard, {{ request.user.first_name }}.</h2>
+      <h2>Welcome aboard, {{ request.user.first_name }}</h2>
       <div class="confirm-card">
         <p>Your <strong>{{ payment.package.tier.name }}</strong> package is active and your case has been created.</p>
         <p style="color:var(--muted);margin-top:8px">A receipt has been sent to {{ request.user.email }} by Stripe.</p>
