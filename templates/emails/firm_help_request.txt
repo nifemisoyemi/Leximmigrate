@@ -1,0 +1,9 @@
+{{ user.get_full_name }} ({{ user.email }}) sent a question from Get Help.
+
+Service: {{ case.application_type.display_name }}
+Package: {{ case.package.tier.name }}
+
+Their message:
+"{{ message }}"
+
+The client was told someone will reply within 1 to 3 business days. You can answer with "Message the client" on their case page, or reply to them at {{ user.email }}.

@@ -7,6 +7,7 @@
   <div class="staff-counts">
     <div><b>{{ to_review|length }}</b><span>waiting for review</span></div>
     <div><b>{{ our_turn|length }}</b><span>waiting on our team</span></div>
+    <div><b>{{ questions|length }}</b><span>questions from clients</span></div>
     <div><b>{{ with_client|length }}</b><span>sent back to the client</span></div>
     <div><b>{{ total }}</b><span>cases in all</span></div>
   </div>
@@ -38,6 +39,20 @@
     {% endfor %}
   </div>
   {% else %}<p class="staff-empty">No steps are waiting on our team.</p>{% endif %}
+
+  <h2 class="study-h2">Questions from clients</h2>
+  {% if questions %}
+  <div class="staff-list">
+    {% for q in questions %}
+    <a class="staff-row" href="{% url 'staff:case' q.case.id %}#questions">
+      <div><strong>{{ q.case.client.first_name }} {{ q.case.client.last_name }}</strong><span>{{ q.case.application_type.display_name }}</span></div>
+      <div class="staff-q"><strong>{{ q.message|truncatechars:90 }}</strong><span>sent {{ q.created_at|timesince }} ago</span></div>
+      <div><strong>{{ q.get_topic_display }}</strong><span>topic</span></div>
+      <span class="btn btn-ghost btn-sm">Answer</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}<p class="staff-empty">No questions waiting for an answer.</p>{% endif %}
 
   {% if with_client %}
   <h2 class="study-h2">Sent back, waiting on the client</h2>

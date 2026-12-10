@@ -1,0 +1,227 @@
+{% extends "portal/base_portal.html" %}
+{% load study_icons %}
+
+{% block title %}English test practice — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'study:home' %}" class="portal-back">← Back to your study program</a>
+  <span class="eyebrow">Study program</span>
+  <h1 class="app-h1">Practice the English test</h1>
+  <p class="app-sub">At your interview you read 1 sentence out loud and write 1 sentence the officer says. You get up to 3 tries for each. Speaking is checked while the officer talks with you about your application.</p>
+
+  <div class="acct-tabs en-tabs" role="tablist">
+    <button type="button" data-tab="reading" role="tab">Reading</button>
+    <button type="button" data-tab="writing" role="tab">Writing</button>
+    <button type="button" data-tab="speaking" role="tab">Speaking</button>
+    <button type="button" data-tab="test" role="tab">Practice test</button>
+  </div>
+
+  {# --- Reading --- #}
+  <section class="en-panel" data-panel="reading" hidden>
+    <div class="en-card">
+      <span class="en-step">Read this sentence out loud</span>
+      <p class="en-sentence" id="rSentence"></p>
+      <div class="en-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="rHear">{% icon "message-circle" 16 %} Hear it</button>
+      </div>
+    </div>
+    <div class="en-judge">
+      <span>Did you read every word?</span>
+      <button type="button" class="btn btn-primary btn-sm" id="rYes">Yes, next sentence</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="rNo">Not yet, try another</button>
+    </div>
+    <p class="en-count" id="rCount"></p>
+    <p class="study-small">Tip: read it once in your head first, then out loud. Use "Hear it" to check how it sounds.</p>
+  </section>
+
+  {# --- Writing --- #}
+  <section class="en-panel" data-panel="writing" hidden>
+    <div class="en-card">
+      <span class="en-step">Listen, then write what you hear</span>
+      <div class="en-actions">
+        <button type="button" class="btn btn-primary" id="wPlay">{% icon "message-circle" 18 %} Play the sentence</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="wSlow">Play word by word</button>
+      </div>
+      <p class="en-nosound" id="wNoSound" hidden>Your browser can't play sound. <button type="button" class="linklike" id="wPeek">Show the sentence for 4 seconds</button> instead.</p>
+      <textarea id="wInput" rows="2" placeholder="Type the sentence here" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
+      <div class="en-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="wCheck">Check</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="wNext">Next sentence</button>
+      </div>
+      <div class="en-result" id="wResult" hidden></div>
+    </div>
+    <p class="en-count" id="wCount"></p>
+    <p class="study-small">We don't count capital letters or punctuation here, so you can focus on the words. On test day you write with a pen on a tablet screen, so practice on paper too.</p>
+  </section>
+
+  {# --- Speaking --- #}
+  <section class="en-panel" data-panel="speaking" hidden>
+    <p class="en-intro">These are things officers often say or ask. Listen, make sure you understand, and practice saying your answer out loud.</p>
+    <div class="en-speak" id="sList"></div>
+    <p class="study-small">For questions about your own answers on your application, talk with your attorney before your interview.</p>
+  </section>
+
+  {# --- Practice test --- #}
+  <section class="en-panel" data-panel="test" hidden>
+    <div class="en-card" id="tBox"></div>
+  </section>
+
+  {{ english_data|json_script:"englishData" }}
+  <script>
+  (function () {
+    var data = JSON.parse(document.getElementById('englishData').textContent);
+    var pairs = data.pairs, speakTTS = 'speechSynthesis' in window;
+
+    // Pick the clearest English voice this device has: Samantha on a Mac or
+    // iPhone first, then other natural-sounding voices.
+    var voice = null;
+    var PREFERRED = ['Samantha', 'Ava', 'Allison', 'Google US English', 'Natural', 'Aria', 'Jenny', 'Zira', 'Alex'];
+    function pickVoice() {
+      var all = speakTTS ? window.speechSynthesis.getVoices().filter(function (v) { return /^en(-|_)US/i.test(v.lang); }) : [];
+      for (var i = 0; i < PREFERRED.length && !voice; i++) {
+        voice = all.filter(function (v) { return v.name.indexOf(PREFERRED[i]) >= 0; })[0] || null;
+      }
+      voice = voice || all[0] || null;
+    }
+    if (speakTTS) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
+    function utter(text, rate) {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US'; u.rate = rate; if (voice) u.voice = voice;
+      return u;
+    }
+    // Slow = the way an officer dictates: one word at a time, with a pause.
+    function say(text, slow) {
+      if (!speakTTS) return;
+      window.speechSynthesis.cancel();
+      if (!slow) { window.speechSynthesis.speak(utter(text, 0.9)); return; }
+      text.replace(/[.?]$/, '').split(/\s+/).forEach(function (word) {
+        window.speechSynthesis.speak(utter(word.replace(/,$/, ''), 0.8));
+      });
+    }
+    function shuffled(list) {
+      var a = list.slice();
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+    // Words only: no capitals or punctuation; "100" = "one hundred", "50" = "fifty".
+    function norm(text) {
+      return text.toLowerCase()
+        .replace(/d\.\s*c\./g, 'dc').replace(/u\.\s*s\./g, 'us')
+        .replace(/\b100\b/g, 'one hundred').replace(/\b50\b/g, 'fifty')
+        .replace(/[^a-z' ]+/g, ' ').replace(/'/g, '').split(/\s+/).filter(Boolean);
+    }
+    function compare(typed, target) {
+      var a = norm(typed), b = norm(target), ok = a.join(' ') === b.join(' ');
+      var html = b.map(function (w, i) {
+        return '<span class="' + (a[i] === w ? 'w-ok' : 'w-bad') + '">' + w + '</span>';
+      }).join(' ');
+      return { ok: ok, html: html };
+    }
+
+    // tabs
+    var tabs = document.querySelectorAll('.en-tabs [data-tab]');
+    function show(name) {
+      tabs.forEach(function (t) { t.classList.toggle('on', t.dataset.tab === name); });
+      document.querySelectorAll('.en-panel').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+      if (name === 'test') startTest();
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab); }); });
+
+    // reading
+    var rDeck = shuffled(pairs), rI = 0, rDone = 0;
+    function rShow() { document.getElementById('rSentence').textContent = rDeck[rI % rDeck.length].read;
+      document.getElementById('rCount').textContent = rDone ? rDone + ' read correctly so far' : ''; }
+    document.getElementById('rHear').onclick = function () { say(rDeck[rI % rDeck.length].read); };
+    document.getElementById('rYes').onclick = function () { rDone++; rI++; rShow(); };
+    document.getElementById('rNo').onclick = function () { rI++; rShow(); };
+    if (!speakTTS) document.getElementById('rHear').hidden = true;
+    rShow();
+
+    // writing
+    var wDeck = shuffled(pairs), wI = 0, wRight = 0, wTried = 0;
+    var wInput = document.getElementById('wInput'), wResult = document.getElementById('wResult');
+    function wTarget() { return wDeck[wI % wDeck.length].write; }
+    function wReset() { wInput.value = ''; wResult.hidden = true;
+      document.getElementById('wCount').textContent = wTried ? wRight + ' of ' + wTried + ' correct' : ''; }
+    if (!speakTTS) { document.getElementById('wPlay').hidden = true; document.getElementById('wSlow').hidden = true; document.getElementById('wNoSound').hidden = false; }
+    document.getElementById('wPlay').onclick = function () { say(wTarget()); wInput.focus(); };
+    document.getElementById('wSlow').onclick = function () { say(wTarget(), true); wInput.focus(); };
+    document.getElementById('wPeek').onclick = function () {
+      wResult.hidden = false; wResult.className = 'en-result'; wResult.textContent = wTarget();
+      setTimeout(function () { wResult.hidden = true; }, 4000);
+    };
+    document.getElementById('wCheck').onclick = function () {
+      if (!wInput.value.trim()) { wInput.focus(); return; }
+      var r = compare(wInput.value, wTarget()); wTried++; if (r.ok) wRight++;
+      wResult.hidden = false; wResult.className = 'en-result ' + (r.ok ? 'good' : 'bad');
+      wResult.innerHTML = (r.ok ? '<b>Correct.</b> ' : '<b>Not quite.</b> The sentence was: ') + '<span class="en-words">' + r.html + '</span>';
+      document.getElementById('wCount').textContent = wRight + ' of ' + wTried + ' correct';
+    };
+    document.getElementById('wNext').onclick = function () { wI++; wReset(); };
+    wReset();
+
+    // speaking
+    var sList = document.getElementById('sList');
+    data.speaking.forEach(function (item) {
+      var row = document.createElement('details'); row.className = 'en-say';
+      var sum = document.createElement('summary');
+      var text = document.createElement('span'); text.textContent = item.say; sum.appendChild(text);
+      if (speakTTS) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-ghost btn-sm'; b.textContent = 'Hear it';
+        b.onclick = function (e) { e.preventDefault(); say(item.say); }; sum.appendChild(b);
+      }
+      var p = document.createElement('p'); p.textContent = item.means;
+      row.appendChild(sum); row.appendChild(p); sList.appendChild(row);
+    });
+
+    // practice test: up to 3 reading sentences (1 to pass), then up to 3 writing (1 to pass)
+    var box = document.getElementById('tBox'), t;
+    function startTest() { var d = shuffled(pairs); t = { read: d.slice(0, 3), write: d.slice(3, 6), part: 'intro', i: 0, readPass: false, writePass: false }; draw(); }
+    function draw() {
+      if (t.part === 'intro') {
+        box.innerHTML = '<span class="en-step">Practice test</span><h2 class="en-h2">Like the real English test</h2>' +
+          '<p>First you read up to 3 sentences out loud. You pass reading as soon as you read 1 correctly. Then the computer reads up to 3 sentences and you type them. You pass writing as soon as you write 1 correctly.</p>' +
+          '<div class="en-actions"><button type="button" class="btn btn-primary" id="tGo">Start</button></div>';
+        document.getElementById('tGo').onclick = function () { t.part = 'read'; t.i = 0; draw(); };
+      } else if (t.part === 'read') {
+        box.innerHTML = '<span class="en-step">Reading · sentence ' + (t.i + 1) + ' of 3</span><p class="en-sentence">' + t.read[t.i].read.replace(/</g, '&lt;') + '</p>' +
+          '<p>Read it out loud, as if the officer is listening. Did you read every word correctly?</p>' +
+          '<div class="en-actions"><button type="button" class="btn btn-primary btn-sm" id="tY">Yes</button><button type="button" class="btn btn-ghost btn-sm" id="tN">No</button></div>';
+        document.getElementById('tY').onclick = function () { t.readPass = true; t.part = 'write'; t.i = 0; draw(); };
+        document.getElementById('tN').onclick = function () { t.i++; if (t.i >= 3) { t.part = 'write'; t.i = 0; } draw(); };
+      } else if (t.part === 'write') {
+        var target = t.write[t.i].write;
+        box.innerHTML = '<span class="en-step">Writing · sentence ' + (t.i + 1) + ' of 3</span>' +
+          (speakTTS ? '<div class="en-actions"><button type="button" class="btn btn-primary" id="tPlay">Play the sentence</button></div>'
+                    : '<p class="en-sentence" id="tPeek">' + target + '</p>') +
+          '<textarea id="tIn" rows="2" placeholder="Type the sentence here" autocomplete="off" spellcheck="false"></textarea>' +
+          '<div class="en-actions"><button type="button" class="btn btn-primary btn-sm" id="tCheck">Check</button></div><div class="en-result" id="tRes" hidden></div>';
+        if (speakTTS) document.getElementById('tPlay').onclick = function () { say(target); document.getElementById('tIn').focus(); };
+        else setTimeout(function () { var p = document.getElementById('tPeek'); if (p) p.remove(); }, 4000);
+        document.getElementById('tCheck').onclick = function () {
+          var val = document.getElementById('tIn').value; if (!val.trim()) return;
+          var r = compare(val, target), res = document.getElementById('tRes');
+          res.hidden = false; res.className = 'en-result ' + (r.ok ? 'good' : 'bad');
+          res.innerHTML = (r.ok ? '<b>Correct.</b> ' : '<b>Not quite.</b> The sentence was: ') + '<span class="en-words">' + r.html + '</span>' +
+            '<div class="en-actions"><button type="button" class="btn btn-ghost btn-sm" id="tOn">Continue</button></div>';
+          document.getElementById('tCheck').disabled = true;
+          document.getElementById('tOn').onclick = function () {
+            if (r.ok) { t.writePass = true; t.part = 'done'; } else { t.i++; if (t.i >= 3) t.part = 'done'; }
+            draw();
+          };
+        };
+      } else {
+        var both = t.readPass && t.writePass;
+        box.innerHTML = '<span class="en-step">Your result</span><h2 class="en-h2">' + (both ? 'You passed the practice test' : 'Keep practicing') + '</h2>' +
+          '<ul class="en-sum"><li class="' + (t.readPass ? 'ok' : 'no') + '">Reading: ' + (t.readPass ? 'passed' : 'not yet') + '</li>' +
+          '<li class="' + (t.writePass ? 'ok' : 'no') + '">Writing: ' + (t.writePass ? 'passed' : 'not yet') + '</li></ul>' +
+          '<div class="en-actions"><button type="button" class="btn btn-primary" id="tAgain">Take another practice test</button></div>';
+        document.getElementById('tAgain').onclick = startTest;
+      }
+    }
+
+    var start = '{{ tab|escapejs }}';
+    show(['reading', 'writing', 'speaking', 'test'].indexOf(start) >= 0 ? start : 'reading');
+  })();
+  </script>
+{% endblock %}

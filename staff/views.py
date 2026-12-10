@@ -74,6 +74,11 @@ def queue(request):
         status=Case.Status.GATHERING,
         documents__status=Document.Status.NEEDS_REVISION).distinct())
 
+    from cases.models import HelpRequest
+    questions = list(HelpRequest.objects.filter(answered_at__isnull=True)
+                     .select_related("case__client", "case__application_type")
+                     .order_by("created_at"))
+
     everyone = _cases().order_by("-created_at")
     if query:
         everyone = everyone.filter(
@@ -81,6 +86,7 @@ def queue(request):
             | Q(client__email__icontains=query))
     return render(request, "staff/queue.html", {
         "to_review": to_review, "our_turn": our_turn, "with_client": with_client,
+        "questions": questions,
         "everyone": everyone[:60], "query": query,
         "total": Case.objects.count(),
     })
@@ -94,7 +100,7 @@ def case_detail(request, case_id):
         action = request.POST.get("action", "")
         handler = {
             "approve": _approve, "send_back": _send_back, "firm_done": _firm_done,
-            "message": _message, "upload": _upload,
+            "message": _message, "upload": _upload, "answered": _answered,
         }.get(action)
         if handler:
             handler(request, case)
@@ -120,6 +126,7 @@ def case_detail(request, case_id):
         "in_review": case.status == Case.Status.PENDING_REVIEW,
         "reviews": case.package.tier.includes_document_review or case.application_type.firm_files,
         "recent_messages": case.messages.order_by("-created_at")[:6],
+        "questions": case.help_requests.all()[:10],
     })
 
 
@@ -203,7 +210,17 @@ def _message(request, case):
     message = Message.objects.create(case=case, kind=Message.Kind.ATTORNEY, subject=subject[:200],
                                      body=body, sender=request.user)
     send_attorney_message(message)
+    # A reply answers the client's open questions.
+    case.help_requests.filter(answered_at__isnull=True).update(
+        answered_at=timezone.now(), answered_by=request.user)
     messages.success(request, "Message sent. It is in the client's portal, and they were emailed.")
+
+
+def _answered(request, case):
+    """Close a client question without sending a message (answered by phone
+    or email, for example)."""
+    case.help_requests.filter(id=request.POST.get("question"), answered_at__isnull=True).update(
+        answered_at=timezone.now(), answered_by=request.user)
 
 
 def _upload(request, case):

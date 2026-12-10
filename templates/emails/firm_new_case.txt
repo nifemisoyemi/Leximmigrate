@@ -1,0 +1,7 @@
+A client just paid and their case is open.
+
+{{ case.client.get_full_name }}
+{{ case.client.email }}{% if case.client.phone %} · {{ case.client.phone }}{% endif %}
+
+Service: {{ case.application_type.display_name }}
+Package: {{ case.package.tier.name }}

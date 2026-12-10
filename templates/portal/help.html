@@ -1,39 +1,55 @@
 {% extends "portal/base_portal.html" %}
+{% load study_icons %}
 
-{% block title %}Get Help — LexImmigrate{% endblock %}
+{% block title %}Help — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <span class="eyebrow">Get help</span>
-  <h1 class="app-h1">How can we help?</h1>
-  <p class="app-sub">Ask about your case, your package, or the process. A member of the team replies within 1 to 3 business days.</p>
+  <div class="hc">
+    <h1>We're here to help</h1>
+    {% if assistant_on %}
+      <p class="hc-sub">Ask anything about your case, the portal, or what comes next. You'll get an answer right away, any time.</p>
+      <form method="post" action="{% url 'assistant:ask' %}" class="hc-ask">
+        {% csrf_token %}
+        {% icon "sparkles" %}
+        <input type="text" name="question" maxlength="800" placeholder='Ask a question, like "what do I do next?"' aria-label="Your question" required>
+        <button type="submit" class="hc-go">Ask</button>
+      </form>
+      <form method="post" action="{% url 'assistant:ask' %}" class="hc-chips">
+        {% csrf_token %}
+        <em>Try:</em>
+        <button name="question" value="What do I do next?">What do I do next?</button>
+        <button name="question" value="Which documents am I still missing?">Which documents am I still missing?</button>
+        <button name="question" value="When is my attorney meeting?">When is my attorney meeting?</button>
+        <button name="question" value="What happens after I file?">What happens after I file?</button>
+      </form>
+      <p class="hc-note">Answers explain the portal and the process. They are not legal advice. For questions about your own situation, we'll connect you with your attorney.</p>
+    {% else %}
+      <p class="hc-sub">Quick answers to common questions, and the fastest ways to reach a person on our team.</p>
+    {% endif %}
+  </div>
 
-  {% if messages %}{% for message in messages %}
-    <div class="checkout-banner">{{ message }}</div>
-  {% endfor %}{% endif %}
+  <div class="hc-sec"><h2>Common questions</h2></div>
+  <div class="hc-qa">
+    <details><summary><i>01</i><span><b>How does LexImmigrate work?</b><small>The steps, from your first form to your decision, and who does what.</small></span></summary>
+      <p>Everything happens on <a href="{% url 'portal:dashboard' %}">My Case</a>, one step at a time. Each step tells you exactly what to do. When a step is the firm's job, it says "Waiting on our team" and there's nothing you need to do. We email you whenever something changes.</p></details>
+    <details><summary><i>02</i><span><b>What is attorney review?</b><small>What your attorney checks before you file.</small></span></summary>
+      <p>If your package includes it, an attorney checks your forms and documents before you file. When everything is uploaded, you send it for review from the documents step. We'll email you when it's approved, or tell you exactly what to fix.</p></details>
+    <details><summary><i>03</i><span><b>Uploading documents</b><small>Clear photos, file types, and what to do if something needs changes.</small></span></summary>
+      <p>Go to <a href="{% url 'portal:documents' %}">My Documents</a>. Upload a clear photo or scan as a PDF, JPG or PNG, up to 15 MB. Send copies, never originals. If something needs changes, we'll tell you what to fix and you can upload it again.</p></details>
+    <details><summary><i>04</i><span><b>Fees and what's included</b><small>What you paid us for, and which government fees are separate.</small></span></summary>
+      <p>What you paid LexImmigrate covers your package. Government filing fees are separate and are paid to USCIS when you file. Your receipts are in <a href="{% url 'portal:account' %}?tab=services">Account settings</a>.</p></details>
+    <details><summary><i>05</i><span><b>Filing with USCIS</b><small>Your filing packet and your free USCIS account.</small></span></summary>
+      <p>When your forms are ready, a Filing packet appears in the menu. It walks you through filing step by step, including how to create your free USCIS online account. After you file, USCIS sends you a receipt notice. Keep it safe.</p></details>
+    <details><summary><i>06</i><span><b>Meetings with your attorney</b><small>Booking, changing a time, and how many you have.</small></span></summary>
+      <p>If your package includes attorney meetings, book them on <a href="{% url 'portal:appointments' %}">Appointments</a>. That page shows how many you have left. To change a time, use "Reschedule or cancel" there or in your confirmation email.</p></details>
+  </div>
 
-  <div class="help-grid">
-    <form method="post" class="help-form">
-      {% csrf_token %}
-      <label for="id_message">Your question</label>
-      <textarea name="message" id="id_message" rows="7" required placeholder="Tell us what you need help with."></textarea>
-      <button type="submit" class="btn btn-primary">Send message</button>
-    </form>
-
-    <div class="help-side">
-      <div class="help-item">
-        <h3>Where our reply shows up</h3>
-        <p>We answer by email, and important updates also appear in <a href="{% url 'portal:messages' %}">Messages</a>.</p>
-      </div>
-      <div class="help-item">
-        <h3>Prefer email?</h3>
-        <p>Write to <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a>.</p>
-      </div>
-      {% if case.package.tier.included_meetings %}
-      <div class="help-item">
-        <h3>Need to talk it through?</h3>
-        <p>Your package includes time with your attorney. <a href="{% url 'portal:appointments' %}">Schedule a meeting</a>.</p>
-      </div>
-      {% endif %}
-    </div>
+  <div class="hc-sec"><h2>Talk to a person</h2><span>Replies in 1 to 3 business days</span></div>
+  <div class="hc-people">
+    <a class="hc-card" href="{% url 'portal:help_message' %}"><span class="hc-ico">{% icon "message-square" %}</span><b>Message our team</b><p>Write to us about your case. We reply by email and in Messages.</p><span class="hc-link">Write a message →</span></a>
+    {% if case.package.tier.included_meetings %}
+    <a class="hc-card" href="{% url 'portal:appointments' %}"><span class="hc-ico">{% icon "calendar" %}</span><b>Talk to your attorney</b><p>Use the attorney time included in your package.</p><span class="hc-link">Schedule a meeting →</span></a>
+    {% endif %}
+    <a class="hc-card" href="mailto:info@leximmigrate.com"><span class="hc-ico">{% icon "mail" %}</span><b>Email us</b><p>Prefer your own email? We read every message.</p><span class="hc-link">info@leximmigrate.com</span></a>
   </div>
 {% endblock %}

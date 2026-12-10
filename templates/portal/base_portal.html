@@ -1,4 +1,4 @@
-{% load static %}
+{% load static study_icons %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,9 +19,24 @@
   </div>
   <div class="app-topbar-right">
     <a href="{% url 'portal:appointments' %}" class="btn btn-ghost btn-sm">Schedule attorney time</a>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-      <button type="submit" class="lang" style="cursor:pointer;font-family:inherit">Log out</button>
-    </form>
+    <div class="acct-menu" id="acctMenu">
+      <button type="button" class="acct-btn" aria-haspopup="true" aria-expanded="false" aria-controls="acctDrop">
+        <span class="acct-initials" aria-hidden="true">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</span>
+        <span class="acct-name">{{ user.first_name|default:"Account" }}</span>
+        {% icon "chevron-down" 16 %}
+      </button>
+      <div class="acct-drop" id="acctDrop" hidden>
+        <div class="acct-who"><b>{{ user.get_full_name }}</b><span>{{ user.email }}</span></div>
+        <a href="{% url 'portal:account' %}">{% icon "user" 18 %}Account settings</a>
+        <a href="{% url 'portal:account' %}?tab=services">{% icon "receipt" 18 %}Services and payments</a>
+        <a href="{% url 'portal:account' %}?tab=password">{% icon "key-round" 18 %}Password</a>
+        <hr>
+        <a href="{% url 'portal:help' %}">{% icon "circle-help" 18 %}Get help</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+          <button type="submit">{% icon "log-out" 18 %}Log out</button>
+        </form>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -74,19 +89,12 @@
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>{% if nav_unread_messages %}<i class="side-dot" aria-hidden="true"></i>{% endif %}</span>
         <span class="side-label">Messages{% if nav_unread_messages %} <b class="side-count">{{ nav_unread_messages }}</b>{% endif %}</span>
       </a>
-      {% if nav_assistant %}
-      <a class="side-link{% if active == 'assistant' %} on{% endif %}" href="{% url 'assistant:ask' %}" title="Ask a question">
-        <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
-        <span class="side-label">Ask a question</span>
-      </a>
-      {% endif %}
-      <a class="side-link{% if active == 'help' %} on{% endif %}" href="{% url 'portal:help' %}" title="Get Help">
+      <a class="side-link{% if active == 'help' or active == 'assistant' %} on{% endif %}" href="{% url 'portal:help' %}" title="Get Help">
         <span class="side-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span>
         <span class="side-label">Get Help</span>
       </a>
     </nav>
     <div class="side-foot">
-      <a href="{% url 'quiz:start' %}">+ Add another service</a>
       <a href="{% url 'home' %}">← Back to main site</a>
     </div>
   </aside>
@@ -94,6 +102,27 @@
   <main class="app-main">
     {% block portal %}{% endblock %}
   </main>
+  {% if nav_assistant and active != 'assistant' %}
+  <div class="fab-panel" id="fabPanel" hidden>
+    <header><div><b>Ask LexImmigrate</b><span>Answers about the portal and your next step</span></div>
+      <button type="button" id="fabClose" aria-label="Close">{% icon "x" 18 %}</button></header>
+    <form method="post" action="{% url 'assistant:ask' %}">
+      {% csrf_token %}
+      <div class="fab-sugg"><small>Popular questions</small>
+        <button name="question" value="What do I do next?">What do I do next?</button>
+        <button name="question" value="Which documents am I still missing?">Which documents am I still missing?</button>
+        <button name="question" value="When is my attorney meeting?">When is my attorney meeting?</button>
+      </div>
+    </form>
+    <form method="post" action="{% url 'assistant:ask' %}" class="fab-in">
+      {% csrf_token %}
+      <input type="text" name="question" maxlength="800" placeholder="Type your question" aria-label="Your question" required>
+      <button type="submit">Ask</button>
+    </form>
+    <div class="fab-foot"><span>Not legal advice</span><a href="{% url 'portal:help_message' %}">Talk to a person</a></div>
+  </div>
+  <button type="button" class="fab" id="fabBtn" aria-controls="fabPanel" aria-expanded="false">{% icon "message-circle" %}Ask a question</button>
+  {% endif %}
 </div>
 
 <script>
@@ -105,6 +134,24 @@
       shell.classList.toggle('collapsed');
       localStorage.setItem(key, shell.classList.contains('collapsed') ? '1' : '0');
     });
+  })();
+
+  // Account menu (top right) and the Ask panel: open on click, close on
+  // a click outside or the Escape key.
+  (function () {
+    function toggler(btn, panel) {
+      if (!btn || !panel) return;
+      function set(open) { panel.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+      btn.addEventListener('click', function (e) { e.stopPropagation(); set(panel.hidden); });
+      panel.addEventListener('click', function (e) { e.stopPropagation(); });
+      document.addEventListener('click', function () { set(false); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') set(false); });
+      return set;
+    }
+    toggler(document.querySelector('#acctMenu .acct-btn'), document.getElementById('acctDrop'));
+    var setFab = toggler(document.getElementById('fabBtn'), document.getElementById('fabPanel'));
+    var close = document.getElementById('fabClose');
+    if (close && setFab) close.addEventListener('click', function () { setFab(false); });
   })();
 </script>
 

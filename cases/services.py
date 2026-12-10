@@ -64,6 +64,8 @@ def submit_for_review(case):
         gate.save(update_fields=["status"])
         _unlock_next_after(case, gate)
     send_documents_submitted(case)
+    from cases.notifications import notify_firm_review_ready
+    notify_firm_review_ready(case)
 
 
 def withdraw_review(case):

@@ -92,6 +92,26 @@
         </ol>
       </section>
 
+      {% if questions %}
+      <section class="staff-panel" id="questions">
+        <h2>Questions from the client</h2>
+        <ul class="staff-qs">
+          {% for q in questions %}
+          <li class="{% if q.answered_at %}done{% endif %}">
+            <p>{{ q.message|linebreaksbr }}</p>
+            <span>{{ q.created_at|date:"M j, g:i A" }} · {{ q.get_topic_display }} ·
+              {% if q.answered_at %}answered {{ q.answered_at|date:"M j" }}{% if q.answered_by %} by {{ q.answered_by.first_name }}{% endif %}{% else %}<strong>waiting for an answer</strong>{% endif %}</span>
+            {% if not q.answered_at %}
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="answered"><input type="hidden" name="question" value="{{ q.id }}">
+              <button type="submit" class="linklike">Mark answered without a message</button></form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="staff-empty" style="margin-top:8px">Answer with "Message the client" below. Sending a message marks open questions as answered.</p>
+      </section>
+      {% endif %}
+
       <section class="staff-panel">
         <h2>Message the client</h2>
         <form method="post" class="staff-message">{% csrf_token %}

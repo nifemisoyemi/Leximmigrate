@@ -394,26 +394,8 @@ def _create_lead(cleaned, state):
 
 
 def _notify_firm(lead):
-    to = getattr(settings, "FIRM_NOTIFICATION_EMAIL", None)
-    if not to:
-        return
-    verdict = "Likely eligible" if lead.likely_eligible else "Not eligible yet"
-    rec = lead.recommended_package.tier.name if lead.recommended_package else "—"
-    application = (lead.questionnaire.application_type.display_name
-                   if lead.questionnaire else "—")
-    send_mail(
-        subject=f"New LexImmigrate lead: {lead.first_name} {lead.last_name}",
-        message=(
-            f"{lead.first_name} {lead.last_name}\n"
-            f"{lead.email} · {lead.phone}\n\n"
-            f"Application: {application}\n"
-            f"Result: {verdict}\n"
-            f"Recommended package: {rec}\n"
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@leximmigrate.com"),
-        recipient_list=[to],
-        fail_silently=True,
-    )
+    from cases.notifications import notify_firm_new_lead
+    notify_firm_new_lead(lead)
 
 def followup(request):
     """Optional 'still want to talk?' form on the STOP result page."""

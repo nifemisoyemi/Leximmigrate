@@ -32,8 +32,11 @@ STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 ACUITY_OWNER_ID = env("ACUITY_OWNER_ID", default="40327942")
 # Optional: lets the portal show a client's upcoming appointments.
 # Acuity -> Integrations -> API shows both values. Keep them in .env only.
-ACUITY_USER_ID = env("ACUITY_USER_ID", default="")
-ACUITY_API_KEY = env("ACUITY_API_KEY", default="")
+ACUITY_USER_ID = env("ACUITY_USER_ID", default="").strip()   # .strip(): a space after "=" in .env breaks the login
+ACUITY_API_KEY = env("ACUITY_API_KEY", default="").strip()
+# Optional: only these Acuity appointment type IDs count as attorney meetings
+# (comma-separated). Empty = every appointment the client books counts.
+ACUITY_MEETING_TYPE_IDS = env("ACUITY_MEETING_TYPE_IDS", default="")
 
 # AI assistant (see assistant/brain.py).
 #   off     = hidden from everyone
@@ -177,6 +180,12 @@ LOGOUT_REDIRECT_URL = "/"
 # inbox the firm reads. Left empty, no lead notice is sent (nothing is ever
 # sent to a made-up address, because bounces hurt the sending reputation).
 FIRM_NOTIFICATION_EMAIL = env("FIRM_NOTIFICATION_EMAIL", default="")
+# Tests never use the real inbox or AI key from .env; tests that need them
+# turn them on with override_settings.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    FIRM_NOTIFICATION_EMAIL = ""
+    ACUITY_USER_ID = ""
+    ACUITY_API_KEY = ""
 
 # --- Production hardening (active only when DEBUG=False) -------------------
 if not DEBUG:

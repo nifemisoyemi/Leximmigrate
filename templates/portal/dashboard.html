@@ -96,7 +96,7 @@
   <div class="upgrade-offer">
     <div>
       <span class="nc-label">Your next appointment</span>
-      <p><strong>{{ next_appointment.when|date:"l, F j" }} at {{ next_appointment.when|date:"g:i A" }}</strong> · {{ next_appointment.type }}</p>
+      <p><strong>{{ next_appointment.starts_at|date:"l, F j" }} at {{ next_appointment.starts_at|date:"g:i A" }}</strong> · {{ next_appointment.kind|default:"Attorney meeting" }}</p>
     </div>
     <a href="{% url 'portal:appointments' %}" class="btn btn-ghost btn-sm">View</a>
   </div>

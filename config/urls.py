@@ -11,7 +11,8 @@ Class-based views
     1. Add an import:  from other_app.views import Home
     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
 Including another URLconf
-    1. Import the include() function: from django.urls import include, path
+    1. Import the include() function: from portal import account as portal_account
+from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from checkout.views import stripe_webhook
@@ -20,6 +21,7 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 from django.contrib.auth import views as auth_views
 from catalog import views as catalog_views
+from portal import account as portal_account
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -38,6 +40,7 @@ urlpatterns = [
     path("attorney-client-notice/", TemplateView.as_view(template_name="legal/attorney_client_notice.html"), name="legal_notice"),
     path("faq/", TemplateView.as_view(template_name="faq.html"), name="faq"),
     path("stripe/webhook/", stripe_webhook, name="stripe_webhook"),
+    path("reminders/off/<str:token>/", portal_account.reminders_off, name="reminders_off"),
     path("", include("assistant.urls")),
     path("staff/", include("staff.urls")),
     path("portal/study/", include("study.urls")),

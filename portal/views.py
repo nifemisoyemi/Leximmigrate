@@ -17,7 +17,6 @@ from django.conf import settings
 from django.urls import reverse
 from cases import acuity, services
 from cases.models import Case, CaseStep, Document, Lead
-from cases.monday import REASON_PACKAGE_QUESTION, push_lead
 from cases.notifications import send_packet_ready
 from catalog.models import DocumentCategory, OfficialForm, Question, WorkflowStepTemplate
 from . import packet_guide
@@ -40,6 +39,8 @@ def switch_case(request, case_id):
     from cases.selection import client_cases, set_current_case
     case = get_object_or_404(client_cases(request.user), id=case_id)
     set_current_case(request, case)
+    if request.GET.get("next") == "upgrade":
+        return redirect("portal:upgrade")
     return redirect("portal:dashboard")
 
 
@@ -59,7 +60,7 @@ def dashboard(request):
     return render(request, "portal/dashboard.html", {
         "unread_messages": list(case.messages.filter(read_at__isnull=True)[:2]),
         "show_welcome": case.welcomed_at is None,
-        "next_appointment": next(iter(acuity.upcoming_for(request.user.email)), None),
+        "next_appointment": _next_meeting(case),
         "upgrade_offer": _upgrade_offer(case),
         "all_done": bool(steps) and all(st.status == CaseStep.Status.COMPLETE for st in steps),
         "review_tier": case.package.tier.includes_document_review,
@@ -146,8 +147,8 @@ def step_detail(request, step_id):
                            and not step.template.is_document_gate and not firm_step),
         "firm_step": firm_step,
         "packet_ready": services.packet_ready(case),
-        "upcoming": (acuity.upcoming_for(request.user.email)
-                     if step.template.requires_attorney_meeting else []),
+        "mt": (acuity.meeting_summary(case)
+               if step.template.requires_attorney_meeting else None),
         "is_study_step": step.template.is_study_step,
         "has_study_program": (case.application_type.has_study_resources
                               and case.package.tier.includes_interview_coaching),
@@ -730,12 +731,17 @@ def appointments(request):
 
     tier = case.package.tier
     can_book = tier.included_meetings > 0 or tier.includes_representation
+    mt = acuity.meeting_summary(case) if can_book else None
+    # Once every included meeting is booked, the scheduler is hidden.
+    used_up = bool(mt and mt["included"] and mt["remaining"] == 0)
 
     return render(request, "portal/appointments.html", {
         "case": case,
         "active": "appointments",
         "can_book": can_book,
-        "upcoming": acuity.upcoming_for(request.user.email),
+        "mt": mt,
+        "used_up": used_up,
+        "can_upgrade": bool(used_up and services.upgrade_options(case)),
         "acuity_owner_id": settings.ACUITY_OWNER_ID,
         "acuity_prefill": _acuity_prefill(request.user),
     })
@@ -796,29 +802,97 @@ def welcome_done(request):
 
 @login_required
 def help_center(request):
+    """Help: the assistant (when it's on for clients), common questions, and
+    ways to reach a person."""
     case = _client_case(request)
     if not case:
         return redirect("accounts:home")
-
-    if request.method == "POST":
-        message = request.POST.get("message", "").strip()
-        if message:
-            lead = Lead.objects.filter(converted_user=request.user).order_by("-created_at").first()
-            details = f"Portal help request (Case #{case.pk}, {case.package.tier.name}): {message[:1500]}"
-            if lead:
-                push_lead(lead, REASON_PACKAGE_QUESTION, details=details)
-            from cases.notifications import send_help_request_received
-            send_help_request_received(request.user, message)
-            messages.success(request, "Your message has been sent — someone will get back to you within 1–3 business days.")
-        return redirect("portal:help")
-
     return render(request, "portal/help.html", {
         "case": case,
         "active": "help",
+        "assistant_on": getattr(settings, "ASSISTANT_MODE", "off") == "clients",
+    })
+
+
+def _help_topics():
+    from cases.models import HelpRequest
+    return HelpRequest.Topic.choices
+HELP_WEEKLY_LIMIT = 3      # questions per 7 days before we suggest attorney time
+
+
+@login_required
+def help_message(request):
+    """Write to the team. The firm gets an email and sees the question on the
+    staff case page; the answer comes back as a Message. One way on purpose:
+    the portal is not a chat, and case advice belongs in attorney meetings."""
+    from cases.models import HelpRequest
+    case = _client_case(request)
+    if not case:
+        return redirect("accounts:home")
+    from datetime import timedelta
+    week_ago = timezone.now() - timedelta(days=7)
+    recent = HelpRequest.objects.filter(case__client=request.user, created_at__gte=week_ago).count()
+    at_limit = recent >= HELP_WEEKLY_LIMIT
+    error = ""
+    message = request.GET.get("q", "")[:800]
+    topic = "other"
+
+    if request.method == "POST":
+        message = request.POST.get("message", "").strip()[:4000]
+        topic = request.POST.get("topic") if request.POST.get("topic") in dict(_help_topics()) else "other"
+        if at_limit:
+            error = "limit"
+        elif not message:
+            error = "empty"
+        else:
+            HelpRequest.objects.create(case=case, topic=topic, message=message)
+            from cases.notifications import notify_firm_help_request, send_help_request_received
+            send_help_request_received(request.user, message)
+            notify_firm_help_request(case, request.user, message)
+            messages.success(request, "Your message is sent. Someone from our team will reply "
+                                      "within 1 to 3 business days, by email and in Messages.")
+            return redirect("portal:help_message")
+
+    return render(request, "portal/help_message.html", {
+        "case": case,
+        "active": "help",
+        "topics": _help_topics(),
+        "topic": topic,
+        "message": message,
+        "error": error,
+        "at_limit": at_limit,
     })
 
 
 # --- Upgrade to a higher package ------------------------------------------------
+
+@login_required
+def meetings_block(request):
+    """Fresh meeting count for the Appointments page and the meeting step.
+    Called by the page right after the client books, cancels or reschedules
+    inside the scheduler, so the count updates without a reload."""
+    from django.core.cache import cache
+    from django.http import JsonResponse
+    from django.template.loader import render_to_string
+    case = _client_case(request)
+    if not case:
+        return JsonResponse({}, status=404)
+    cache.delete(f"acuity:all:{request.user.email.lower()}")
+    mt = acuity.meeting_summary(case)
+    return JsonResponse({
+        "html": render_to_string("portal/_meetings.html", {"mt": mt}, request=request),
+        "used": mt["used"],
+        "used_up": bool(mt["included"] and mt["remaining"] == 0),
+    })
+
+
+def _next_meeting(case):
+    """The client's next booked meeting for this service, for the dashboard."""
+    tier = case.package.tier
+    if not (tier.included_meetings or tier.includes_representation):
+        return None
+    return next(iter(acuity.meeting_summary(case)["upcoming"]), None)
+
 
 def _acuity_prefill(user):
     """Fills in the client's name and email on the scheduling page, so they do

@@ -87,6 +87,13 @@ class Case(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     last_activity_at = models.DateTimeField(auto_now=True)
 
+    # Reminder emails (cases/reminders.py): which step the reminders are
+    # about, how many were sent for it, and when the last one went out.
+    reminder_step = models.ForeignKey("catalog.WorkflowStepTemplate", null=True, blank=True,
+                                      on_delete=models.SET_NULL, related_name="+")
+    reminders_sent = models.PositiveSmallIntegerField(default=0)
+    last_reminder_at = models.DateTimeField(null=True, blank=True)
+
     class Meta:
         ordering = ["-last_activity_at"]
 
@@ -307,3 +314,50 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"Payment {self.pk} — {self.user} — {self.get_status_display()}"
+
+
+class AttorneyMeeting(models.Model):
+    """A meeting the client booked in Acuity, counted against the meetings
+    their package includes. Filled in from Acuity's API (cases/acuity.py)
+    when the client opens a page that shows appointments. A booking is
+    linked to the service the client was looking at when it first appeared."""
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="meetings")
+    acuity_id = models.CharField(max_length=40, unique=True)
+    starts_at = models.DateTimeField()
+    kind = models.CharField(max_length=200, blank=True)
+    with_name = models.CharField(max_length=200, blank=True)
+    manage_url = models.URLField(max_length=500, blank=True)
+    canceled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+
+    def __str__(self):
+        return f"{self.case} — {self.starts_at:%b %d, %Y %H:%M}"
+
+
+class HelpRequest(models.Model):
+    """A question a client sent from Get Help. The firm gets an email, and
+    the question shows on the staff case page. The firm answers with a
+    Message (one way), so the portal never turns into a chat."""
+    case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="help_requests")
+    class Topic(models.TextChoices):
+        DOCUMENTS = "documents", "My documents"
+        FORMS = "forms", "My forms"
+        APPOINTMENTS = "appointments", "Appointments"
+        PAYMENTS = "payments", "Payments or my package"
+        OTHER = "other", "Something else"
+
+    topic = models.CharField(max_length=20, choices=Topic.choices, default=Topic.OTHER)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+    answered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                    on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Question from {self.case.client} ({self.created_at:%b %d})"

@@ -1,0 +1,11 @@
+Hi {{ case.client.first_name }},
+
+A quick reminder: your next step for your {{ case.application_type.display_name }} case is ready whenever you are.
+
+Next step: {{ step.template.title }}
+
+{% if is_study %}A few minutes of practice a day goes a long way. Your study materials are waiting in your portal.{% else %}Open your portal to pick up where you left off. Each step tells you exactly what to do.{% endif %}
+
+If you're stuck, use Get Help in your portal and our team will reply within 1 to 3 business days.
+
+— The LexImmigrate team

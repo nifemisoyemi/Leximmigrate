@@ -217,3 +217,35 @@ class OfficialQuestionFileTests(TestCase):
         self.assertIn("System of Government", topics)
         self.assertEqual((rules.ASKED, rules.PASS_MARK, rules.ASKED_SHORT, rules.PASS_MARK_SHORT),
                          (20, 12, 10, 6))
+
+
+class EnglishPracticeTests(TestCase):
+    """English practice sentences only use words from the official lists."""
+
+    def test_every_practice_sentence_uses_only_official_vocabulary(self):
+        from study import english
+        for read, write in english.PAIRS:
+            for w in english.words(read):
+                self.assertIn(w, english.READING_WORDS, f"{w!r} in reading sentence {read!r}")
+            for w in english.words(write):
+                self.assertIn(w, english.WRITING_WORDS, f"{w!r} in writing sentence {write!r}")
+
+    def test_there_are_enough_sentences_for_a_practice_test(self):
+        from study import english
+        self.assertGreaterEqual(len(english.PAIRS), 6)
+        self.assertGreaterEqual(len(english.SPEAKING), 10)
+
+
+class EnglishPracticePageTests(StudyBase):
+    def test_enhanced_clients_get_the_english_practice_page(self):
+        self.client_with(Tier.Level.ENHANCED)
+        page = self.client.get(reverse("study:english") + "?tab=writing")
+        self.assertEqual(page.status_code, 200)
+        for text in ("Practice the English test", "Reading", "Writing", "Speaking", "Practice test",
+                     "Washington was the first President."):
+            self.assertContains(page, text)
+        self.assertContains(self.client.get(reverse("study:home")), reverse("study:english"))
+
+    def test_lower_packages_are_sent_to_study_resources(self):
+        self.client_with(Tier.Level.REVIEW)
+        self.assertRedirects(self.client.get(reverse("study:english")), reverse("portal:resources"))

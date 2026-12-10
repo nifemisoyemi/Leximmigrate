@@ -1,0 +1,10 @@
+A new person finished the eligibility check.
+
+{{ lead.first_name }} {{ lead.last_name }}
+{{ lead.email }}{% if lead.phone %} · {{ lead.phone }}{% endif %}
+
+Application: {% if lead.questionnaire %}{{ lead.questionnaire.application_type.display_name }}{% else %}Not recorded{% endif %}
+Result: {% if lead.likely_eligible %}Likely eligible{% else %}Not eligible yet{% endif %}
+Recommended package: {% if lead.recommended_package %}{{ lead.recommended_package.tier.name }}{% else %}None{% endif %}
+
+Their answers are on the lead page.

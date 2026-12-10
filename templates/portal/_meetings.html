@@ -1,0 +1,37 @@
+{# Booked attorney meetings: how many are left, what's coming up, what's done. Needs `mt` (acuity.meeting_summary). #}
+{% if mt.connected %}
+<div class="mt">
+  {% if mt.included %}
+  <div class="mt-count">
+    <div class="mt-dots" aria-hidden="true">{% for i in mt.all %}<span class="on"></span>{% endfor %}{% for i in mt.remaining_range %}<span></span>{% endfor %}</div>
+    <p><strong>{{ mt.remaining }} of {{ mt.included }} meeting{{ mt.included|pluralize }} left</strong>
+      <span>{% if mt.used %}You've booked {{ mt.used }}.{% else %}You haven't booked one yet.{% endif %}</span></p>
+  </div>
+  {% endif %}
+  {% if mt.upcoming or mt.past %}
+  <ul class="mt-list">
+    {% for m in mt.upcoming %}
+    <li class="mt-item next">
+      <div class="appt-date"><b>{{ m.starts_at|date:"M" }}</b><span>{{ m.starts_at|date:"j" }}</span></div>
+      <div class="appt-body">
+        <span class="mt-tag">{% if forloop.first %}Coming up{% else %}Booked{% endif %}</span>
+        <strong>{{ m.starts_at|date:"l, F j" }} at {{ m.starts_at|date:"g:i A" }}</strong>
+        <span>{{ m.kind|default:"Attorney meeting" }}{% if m.with_name %} · with {{ m.with_name }}{% endif %}</span>
+      </div>
+      {% if m.manage_url %}<a href="{{ m.manage_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Reschedule or cancel</a>{% endif %}
+    </li>
+    {% endfor %}
+    {% for m in mt.past reversed %}
+    <li class="mt-item done">
+      <div class="appt-date"><b>{{ m.starts_at|date:"M" }}</b><span>{{ m.starts_at|date:"j" }}</span></div>
+      <div class="appt-body">
+        <span class="mt-tag">✓ Done</span>
+        <strong>{{ m.starts_at|date:"l, F j" }} at {{ m.starts_at|date:"g:i A" }}</strong>
+        <span>{{ m.kind|default:"Attorney meeting" }}{% if m.with_name %} · with {{ m.with_name }}{% endif %}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endif %}

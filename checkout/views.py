@@ -347,6 +347,7 @@ def _fulfill(session):
         payment.save()
         case.options.set(chosen)
 
-        from cases.notifications import send_receipt, send_case_started
+        from cases.notifications import send_receipt, send_case_started, notify_firm_new_case
         send_receipt(payment)
         send_case_started(case)
+        notify_firm_new_case(case)

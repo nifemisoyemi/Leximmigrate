@@ -1,0 +1,46 @@
+{% extends "portal/base_portal.html" %}
+{% load study_icons %}
+
+{% block title %}Message our team — LexImmigrate{% endblock %}
+
+{% block portal %}
+  <a href="{% url 'portal:help' %}" class="portal-back">← Back to help</a>
+  {% for m in messages %}<div class="acct-flash">{{ m }}</div>{% endfor %}
+
+  <div class="touch">
+    <div>
+      <h1>Get in touch</h1>
+      <p class="touch-lead">Questions about your case, your documents or your package? Write to us. A real person on our team replies within 1 to 3 business days.</p>
+      <ul class="touch-ways">
+        <li><span class="hc-ico">{% icon "inbox" %}</span><div><b>Our reply</b><span>comes by email and also shows up in <a href="{% url 'portal:messages' %}">Messages</a>.</span></div></li>
+        <li><span class="hc-ico">{% icon "mail" %}</span><div><b>Prefer email?</b><span>Write to <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a></span></div></li>
+        {% if case.package.tier.included_meetings %}
+        <li><span class="hc-ico">{% icon "calendar" %}</span><div><b>Need to talk it through?</b><span>Your package includes attorney time. <a href="{% url 'portal:appointments' %}">Schedule a meeting</a></span></div></li>
+        {% endif %}
+      </ul>
+    </div>
+
+    {% if at_limit %}
+      <div class="touch-limit">
+        <h2>You've sent us a few questions this week</h2>
+        <p>We'll answer each one. To keep replies quick for everyone, you can send a new message in a few days.</p>
+        {% if case.package.tier.included_meetings %}<p>For questions about your own situation, the best place is a meeting with your attorney. <a href="{% url 'portal:appointments' %}">Schedule a meeting</a></p>{% endif %}
+        <p>If it's urgent, email <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a>.</p>
+      </div>
+    {% else %}
+    <form method="post" class="touch-form" novalidate>
+      {% csrf_token %}
+      <div class="touch-row">
+        <div class="f"><label>Name</label><input value="{{ user.get_full_name }}" readonly class="pre"></div>
+        <div class="f"><label>Email</label><input value="{{ user.email }}" readonly class="pre"></div>
+      </div>
+      <div class="f"><label for="topic">What is it about?</label>
+        <select name="topic" id="topic">{% for value, label in topics %}<option value="{{ value }}"{% if value == topic %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="f"><label for="message">Your message</label>
+        <textarea name="message" id="message" rows="7" required placeholder="Tell us what you need help with.">{{ message }}</textarea>
+        {% if error == "empty" %}<span class="errorlist">Please write your message.</span>{% endif %}</div>
+      <div class="touch-foot"><small>We already know your case, so there's no need to repeat it.</small><button type="submit" class="btn btn-primary">Send message</button></div>
+    </form>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -130,7 +130,7 @@ class VisibilityTests(AssistantBase):
         page = self.client.get(reverse("assistant:ask"))
         self.assertContains(page, "What is next?")
         self.assertContains(page, "Step 2 is next.")
-        self.assertContains(page, "cannot give legal advice")
+        self.assertContains(page, "not legal advice")
 
     @override_settings(ASSISTANT_MODE="off")
     def test_off_hides_it_from_clients_but_staff_can_still_read_the_log(self):

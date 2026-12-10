@@ -88,6 +88,22 @@
     document.querySelector('.nav').classList.toggle('open');
   });
 
+  // Gentle fade-in as sections scroll into view. Skipped entirely for people
+  // who ask their device to reduce motion, and if the browser is too old.
+  (function () {
+    if (!('IntersectionObserver' in window)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var items = document.querySelectorAll(
+      'main section .sec-head, .tier, .apptype, .svc-card, .inc-list li, .form-rows li, .steps3 > *, .bio, .quote, .faq-item');
+    if (!items.length) return;
+    document.documentElement.classList.add('reveal-on');
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { entry.target.classList.add('in'); seen.unobserve(entry.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    items.forEach(function (el) { el.classList.add('reveal'); seen.observe(el); });
+  })();
 </script>
 
 </body>

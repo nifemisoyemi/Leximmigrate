@@ -1,0 +1,6 @@
+{{ case.client.get_full_name }} has uploaded everything and sent it for attorney review.
+
+Service: {{ case.application_type.display_name }}
+Package: {{ case.package.tier.name }}
+
+Approve the documents or send them back with a note. The client gets one email either way.

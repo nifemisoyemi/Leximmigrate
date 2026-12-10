@@ -1,11 +1,12 @@
 {% extends "portal/base_portal.html" %}
+{% load study_icons %}
 
 {% block title %}Study program — LexImmigrate{% endblock %}
 
 {% block portal %}
   <a href="{% url 'portal:resources' %}" class="portal-back">← Back to the study materials</a>
   <span class="eyebrow">Study program</span>
-  <h1 class="app-h1">Get ready for your civics test</h1>
+  <h1 class="app-h1">Get ready for your citizenship test</h1>
   <p class="app-sub">At your interview, an officer asks you up to {{ rules.ASKED }} questions out loud from a list of {{ summary.total }}. You pass by answering {{ rules.PASS_MARK }} correctly. Practice here the same way: say your answer, then check it.</p>
 
   {% if not summary.total %}
@@ -46,6 +47,7 @@
   <div class="study-sections">
     {% for section in summary.sections %}
     <a class="study-section" href="{% url 'study:cards' %}?section={{ section.name|urlencode }}">
+      <span class="ss-ico">{% topic_icon section.name %}</span>
       <div class="ss-head"><h3>{{ section.name }}</h3><span>{{ section.known }} of {{ section.total }}</span></div>
       <div class="pp-track"><span style="width:{{ section.pct }}%"></span></div>
     </a>
@@ -69,6 +71,37 @@
           <a href="{% url 'study:cards' %}?only=starred">Study that list</a></p>
       </form>
     {% endif %}
+  </div>
+
+  <h2 class="study-h2">English test: reading, writing and speaking</h2>
+  <div class="study-hero en-hero">
+    <div class="study-hero-text">
+      <strong>Practice the English test</strong>
+      <span>Read sentences out loud, write sentences you hear, learn what the officer may say, and take a practice test.</span>
+    </div>
+    <a href="{% url 'study:english' %}" class="btn btn-primary">Practice English</a>
+  </div>
+  <div class="english-study">
+    <div class="es-card">
+      <span class="ss-ico">{% topic_icon "reading" %}</span>
+      <h3><a href="{% url 'study:english' %}?tab=reading">Reading</a></h3>
+      <p>You read 1 of up to 3 sentences out loud. Every word is on the official reading list.</p>
+      <a href="https://www.uscis.gov/sites/default/files/document/guides/reading_vocab.pdf" target="_blank" rel="noopener">Reading word list ↗</a>
+      <a href="https://www.uscis.gov/sites/default/files/document/guides/M-715_reading.pdf" target="_blank" rel="noopener">Reading flash cards ↗</a>
+    </div>
+    <div class="es-card">
+      <span class="ss-ico">{% topic_icon "writing" %}</span>
+      <h3><a href="{% url 'study:english' %}?tab=writing">Writing</a></h3>
+      <p>The officer reads 1 of up to 3 sentences and you write it down. Every word is on the official writing list.</p>
+      <a href="https://www.uscis.gov/sites/default/files/document/guides/writing_vocab.pdf" target="_blank" rel="noopener">Writing word list ↗</a>
+      <a href="https://www.uscis.gov/sites/default/files/document/guides/M-715_writing.pdf" target="_blank" rel="noopener">Writing flash cards ↗</a>
+    </div>
+    <div class="es-card">
+      <span class="ss-ico">{% topic_icon "speaking" %}</span>
+      <h3><a href="{% url 'study:english' %}?tab=speaking">Speaking</a></h3>
+      <p>There is no separate speaking test. The officer listens to your English while going over your application with you.</p>
+      <a href="https://www.uscis.gov/citizenship-resource-center/resources-for-educational-programs/prepare-for-the-naturalization-interview-and-test" target="_blank" rel="noopener">Practice for the interview ↗</a>
+    </div>
   </div>
 
   {% if tests %}

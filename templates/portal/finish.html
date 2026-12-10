@@ -1,17 +1,18 @@
 {% extends "portal/base_portal.html" %}
+{% load study_icons %}
 
 {% block title %}All steps complete — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <div class="finish{% if case.outcome == 'approved' and not changing %} finish-approved{% endif %}">
+  <div class="finish{% if case.outcome == 'approved' and not changing %} finish-approved{% endif %}{% if not changing %}{% if case.outcome or not asks_decision %} finish-centered{% endif %}{% endif %}">
   {% if asks_decision and not case.outcome or changing %}
     <span class="eyebrow">Every step is complete</span>
     <h1 class="app-h1">You made it to the end, {{ case.client.first_name }}</h1>
     <p class="app-sub">One last question, if you would like to share: what did the government decide?</p>
     <form method="post" class="finish-choices">{% csrf_token %}
-      <button type="submit" name="outcome" value="approved" class="finish-choice"><b>Approved</b><span>My application was approved.</span></button>
-      <button type="submit" name="outcome" value="waiting" class="finish-choice"><b>Still waiting</b><span>I have not received a decision yet.</span></button>
-      <button type="submit" name="outcome" value="denied" class="finish-choice"><b>Not approved</b><span>My application was not approved.</span></button>
+      <button type="submit" name="outcome" value="approved" class="finish-choice"><span class="fc-ico yes">{% icon "check" 22 %}</span><b>Approved</b><span>My application was approved.</span></button>
+      <button type="submit" name="outcome" value="waiting" class="finish-choice"><span class="fc-ico wait">{% icon "clock" 22 %}</span><b>Still waiting</b><span>I have not received a decision yet.</span></button>
+      <button type="submit" name="outcome" value="denied" class="finish-choice"><span class="fc-ico no">{% icon "x" 22 %}</span><b>Not approved</b><span>My application was not approved.</span></button>
     </form>
     <p class="study-small">Your answer is private. We use it only to understand how our clients are doing. <a href="{% url 'portal:dashboard' %}">Skip this</a></p>
 
@@ -24,6 +25,7 @@
       <a href="{% url 'portal:dashboard' %}" class="btn btn-primary">Back to your case</a>
       <a href="{% url 'quiz:start' %}" class="btn btn-ghost">Start another service</a>
     </div>
+    <p class="finish-change">Chose the wrong answer? <a href="{% url 'portal:finish' %}?change=1">Change it</a></p>
 
   {% elif case.outcome == "waiting" %}
     <span class="eyebrow">Every step is complete</span>
@@ -39,9 +41,10 @@
     <h1 class="app-h1">We are sorry to hear that</h1>
     <p class="finish-lead">A decision like this is not always the end. There may be options, and an attorney can explain them. Reach out and a member of our team will follow up with you.</p>
     <div class="finish-actions">
-      <a href="{% url 'portal:help' %}" class="btn btn-primary">Get help</a>
+      <a href="{% url 'portal:help_message' %}" class="btn btn-primary">Write to our team</a>
       <a href="{% url 'portal:dashboard' %}" class="btn btn-ghost">Back to your case</a>
     </div>
+    <p class="finish-change">Chose the wrong answer? <a href="{% url 'portal:finish' %}?change=1">Change it</a></p>
 
   {% else %}
     <canvas id="confetti" aria-hidden="true"></canvas>

@@ -199,3 +199,19 @@ def result(request, test_id):
     return render(request, "study/result.html", {
         "case": request.study_case, "active": "resources", "test": test, "missed": missed,
     })
+
+
+@study_page
+def english(request):
+    """Reading, writing and speaking practice. Everything runs in the
+    browser; the sentences come from study/english.py."""
+    from . import english as content
+    return render(request, "study/english.html", {
+        "case": request.study_case,
+        "active": "resources",
+        "tab": request.GET.get("tab", "reading"),
+        "english_data": {
+            "pairs": [{"read": r, "write": w} for r, w in content.PAIRS],
+            "speaking": [{"say": a, "means": b} for a, b in content.SPEAKING],
+        },
+    })

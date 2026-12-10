@@ -1953,17 +1953,107 @@ class AcuityTests(NewServicesBase):
             self.assertEqual(acuity.upcoming_for("ana@example.com"), [])
         get.assert_not_called()
 
-    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
-    def test_only_this_clients_future_appointments_are_shown(self):
-        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW))
-        fake = mock.Mock(json=lambda: self.ROWS, raise_for_status=lambda: None)
+    def rows(self, *extra):
+        now = timezone.now().strftime("%Y-%m-%dT%H:%M:%S%z")
+        base = [
+            {"id": 1, "datetime": "2099-01-05T14:00:00-0600", "datetimeCreated": now,
+             "type": "Attorney meeting", "calendar": "Yohana", "email": "ana@example.com",
+             "confirmationPage": "https://acuity.example/manage/1"},
+            # booked long before the client bought anything: not counted
+            {"id": 2, "datetime": "2001-01-05T14:00:00-0600", "datetimeCreated": "2001-01-01T09:00:00-0600",
+             "type": "Old", "email": "ana@example.com"},
+            {"id": 3, "datetime": "2099-02-01T09:00:00-0600", "datetimeCreated": now,
+             "type": "Someone else", "email": "x@example.com"},
+            {"id": 4, "datetime": "2099-03-01T09:00:00-0600", "datetimeCreated": now,
+             "type": "Canceled", "email": "ana@example.com", "canceled": True},
+        ]
+        return base + list(extra)
+
+    def get_page(self, rows, url=None):
+        from django.core.cache import cache
+        cache.clear()
+        fake = mock.Mock(json=lambda: rows, raise_for_status=lambda: None)
         with mock.patch("cases.acuity.requests.get", return_value=fake) as get:
-            page = self.client.get(reverse("portal:appointments"))
+            page = self.client.get(url or reverse("portal:appointments"))
+        return page, get
+
+    def review_case(self):
+        return self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW))
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_only_this_clients_meetings_booked_after_buying_count(self):
+        case = self.review_case()
+        page, get = self.get_page(self.rows())
         self.assertEqual(get.call_args.kwargs["params"]["email"], "ana@example.com")
-        self.assertEqual(len(page.context["upcoming"]), 1)
+        mt = page.context["mt"]
+        self.assertEqual(len(mt["upcoming"]), 1)
+        self.assertEqual(mt["used"], 1)
+        self.assertEqual(mt["remaining"], case.package.tier.included_meetings - 1)
         self.assertContains(page, "Monday, January 5")
         self.assertContains(page, "Reschedule or cancel")
+        self.assertContains(page, "meeting")
         self.assertNotContains(page, "Someone else")
+        self.assertNotContains(page, "Old")
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_scheduler_hides_once_every_included_meeting_is_booked(self):
+        case = self.review_case()
+        included = case.package.tier.included_meetings
+        now = timezone.now().strftime("%Y-%m-%dT%H:%M:%S%z")
+        extra = [{"id": 100 + i, "datetime": f"2099-0{i + 4}-01T09:00:00-0600", "datetimeCreated": now,
+                  "type": "Attorney meeting", "email": "ana@example.com"} for i in range(included)]
+        page, _ = self.get_page(self.rows(*extra))
+        self.assertTrue(page.context["used_up"])
+        self.assertContains(page, "booked all the meetings")
+        self.assertNotContains(page, "schedule.php")
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_a_canceled_meeting_gives_the_meeting_back(self):
+        case = self.review_case()
+        self.get_page(self.rows())
+        self.assertEqual(case.meetings.filter(canceled=False).count(), 1)
+        page, _ = self.get_page([r for r in self.rows() if r["id"] != 1])
+        self.assertEqual(page.context["mt"]["used"], 0)
+        self.assertTrue(case.meetings.get(acuity_id="1").canceled)
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_a_past_meeting_is_shown_as_done(self):
+        case = self.review_case()
+        from cases.models import AttorneyMeeting
+        AttorneyMeeting.objects.create(case=case, acuity_id="9", starts_at=timezone.now() - timezone.timedelta(days=3),
+                                       kind="Attorney meeting")
+        past = {"id": 9, "datetime": (timezone.now() - timezone.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "datetimeCreated": "2001-01-01T09:00:00-0600", "type": "Attorney meeting", "email": "ana@example.com"}
+        page, _ = self.get_page(self.rows(past))
+        self.assertEqual(len(page.context["mt"]["past"]), 1)
+        self.assertContains(page, "mt-item done")
+        self.assertContains(page, "✓ Done")
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_each_meeting_belongs_to_the_service_it_was_booked_from(self):
+        first = self.review_case()
+        self.get_page(self.rows())                              # booked while on DACA
+        self.assertEqual(first.meetings.count(), 1)
+        second_pkg = Package.objects.get(application_type=self.i765, tier__level=Tier.Level.REVIEW)
+        payment = Payment.objects.create(user=first.client, package=second_pkg, amount_cents=second_pkg.price_cents,
+                                         stripe_checkout_session_id="cs_test_second")
+        _fulfill({"id": "cs_test_second", "payment_status": "paid", "payment_intent": "pi_2"})
+        second = Case.objects.get(client=first.client, application_type=self.i765)
+        self.client.get(reverse("portal:switch_case", args=[second.id]))
+        page, _ = self.get_page(self.rows())
+        self.assertEqual(page.context["mt"]["used"], 0)          # still DACA's meeting
+        self.assertEqual(second.meetings.count(), 0)
+
+    @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
+    def test_meeting_step_shows_the_booking_instead_of_the_scheduler(self):
+        case = self.review_case()
+        step = case.steps.filter(template__requires_attorney_meeting=True).first()
+        if not step:
+            self.skipTest("No meeting step in this service")
+        step.status = "available"; step.save()
+        page, _ = self.get_page(self.rows(), reverse("portal:step", args=[step.id]))
+        self.assertContains(page, "You're booked")
+        self.assertNotContains(page, "schedule.php")
 
     @override_settings(ACUITY_USER_ID="123", ACUITY_API_KEY="k")
     def test_the_portal_still_works_when_acuity_fails(self):
@@ -2041,3 +2131,330 @@ class Dec7NotesTests(NewServicesBase):
         self.assertEqual(Payment.objects.count(), 0)
         self.assertEqual(list(User.objects.values_list("email", flat=True)), [staff.email])
         self.assertTrue(ApplicationType.objects.filter(code="DACA").exists())
+
+
+@override_settings(FIRM_NOTIFICATION_EMAIL="firm@example.com")
+class Dec9NotesTests(NewServicesBase):
+    """Dec 9: account settings, receipts, firm notices, study and step layout."""
+
+    review_case = MessagesAndNavigationTests.review_case
+    add_doc = MessagesAndNavigationTests.add_doc
+    submit_documents = MessagesAndNavigationTests.submit_documents
+
+    def daca_case(self, level=Tier.Level.DIY, email="ana@example.com"):
+        return self.paid_case(Package.objects.get(application_type=self.daca, tier__level=level), email=email)
+
+    def firm_mail(self):
+        return [m for m in mail.outbox if m.to == ["firm@example.com"]]
+
+    # -- account settings -------------------------------------------------------
+
+    def test_account_page_shows_details_and_is_in_the_menu(self):
+        self.daca_case()
+        page = self.client.get(reverse("portal:account")).content.decode()
+        self.assertIn("Account settings", page)
+        self.assertIn('value="ana@example.com"', page)
+        self.assertIn(reverse("portal:account"), self.client.get(reverse("portal:dashboard")).content.decode())
+
+    def test_client_can_change_name_and_phone_without_password(self):
+        case = self.daca_case()
+        self.client.post(reverse("portal:account"), {
+            "action": "details", "first_name": "Ana María", "last_name": "Reyes",
+            "email": "ana@example.com", "phone": "5125550199"})
+        case.client.refresh_from_db()
+        self.assertEqual((case.client.first_name, case.client.phone), ("Ana María", "5125550199"))
+
+    def test_changing_email_needs_the_password_and_tells_the_old_address(self):
+        case = self.daca_case()
+        form = {"action": "details", "first_name": "Ana", "last_name": "Reyes",
+                "email": "new@example.com", "phone": ""}
+        self.client.post(reverse("portal:account"), form)
+        case.client.refresh_from_db()
+        self.assertEqual(case.client.email, "ana@example.com")          # refused without password
+        mail.outbox.clear()
+        self.client.post(reverse("portal:account"), {**form, "current_password": "Str0ng!Pass"})
+        case.client.refresh_from_db()
+        self.assertEqual((case.client.email, case.client.username), ("new@example.com", "new@example.com"))
+        self.assertTrue(any(m.to == ["ana@example.com"] and "email was changed" in m.subject for m in mail.outbox))
+        self.client.logout()
+        self.assertTrue(self.client.login(username="new@example.com", password="Str0ng!Pass"))
+
+    def test_email_already_used_by_someone_else_is_refused(self):
+        User.objects.create_user("taken@example.com", "taken@example.com", "x")
+        case = self.daca_case()
+        self.client.post(reverse("portal:account"), {
+            "action": "details", "first_name": "Ana", "last_name": "Reyes",
+            "email": "taken@example.com", "current_password": "Str0ng!Pass"})
+        case.client.refresh_from_db()
+        self.assertEqual(case.client.email, "ana@example.com")
+
+    def test_password_change_keeps_the_client_logged_in(self):
+        self.daca_case()
+        self.client.post(reverse("portal:account"), {
+            "action": "password", "old_password": "Str0ng!Pass",
+            "new_password1": "N3w-Passw0rd!x", "new_password2": "N3w-Passw0rd!x"})
+        self.assertEqual(self.client.get(reverse("portal:dashboard")).status_code, 200)
+        self.client.logout()
+        self.assertTrue(self.client.login(username="ana@example.com", password="N3w-Passw0rd!x"))
+
+    def test_services_tab_lists_payments_with_receipts_only_for_the_owner(self):
+        case = self.daca_case()
+        payment = Payment.objects.get(case=case)
+        page = self.client.get(reverse("portal:account") + "?tab=services").content.decode()
+        self.assertIn(reverse("portal:receipt", args=[payment.id]), page)
+        self.assertIn("Upgrade my package", page)
+        pdf = self.client.get(reverse("portal:receipt", args=[payment.id]))
+        self.assertEqual(pdf.content[:4], b"%PDF")
+        self.daca_case(email="other@example.com")                       # someone else logs in
+        self.assertEqual(self.client.get(reverse("portal:receipt", args=[payment.id])).status_code, 404)
+
+    def test_upgrade_link_from_account_opens_the_upgrade_page_for_that_service(self):
+        case = self.daca_case()
+        r = self.client.get(reverse("portal:switch_case", args=[case.id]) + "?next=upgrade")
+        self.assertRedirects(r, reverse("portal:upgrade"))
+
+    def test_closing_request_needs_the_box_and_emails_the_firm(self):
+        case = self.daca_case()
+        mail.outbox.clear()
+        self.client.post(reverse("portal:account"), {"action": "close", "reason": "Moving"})
+        self.assertEqual(self.firm_mail(), [])
+        self.client.post(reverse("portal:account"), {"action": "close", "reason": "Moving", "confirm": "on"})
+        notice = self.firm_mail()[0]
+        self.assertIn("closing", notice.subject.lower())
+        self.assertIn("Moving", notice.body)
+        case.client.refresh_from_db()
+        self.assertTrue(case.client.is_active)                          # nothing deleted automatically
+
+    # -- firm notices -------------------------------------------------------------
+
+    def test_firm_gets_a_branded_email_for_a_new_client(self):
+        mail.outbox.clear()
+        case = self.daca_case()
+        notice = self.firm_mail()[0]
+        self.assertIn("New client", notice.subject)
+        self.assertIn(f"/staff/case/{case.id}/", notice.alternatives[0][0])
+
+    def test_firm_gets_an_email_when_documents_are_ready_for_review(self):
+        case = self.review_case()
+        mail.outbox.clear()
+        self.submit_documents(case)
+        self.assertTrue(any("Ready for review" in m.subject for m in self.firm_mail()))
+
+    def test_get_help_message_reaches_the_firm(self):
+        case = self.daca_case()
+        mail.outbox.clear()
+        self.client.post(reverse("portal:help_message"), {"message": "When is my meeting?", "topic": "appointments"})
+        notice = self.firm_mail()[0]
+        self.assertIn("When is my meeting?", notice.body)
+        self.assertIn(f"/staff/case/{case.id}/", notice.alternatives[0][0])
+
+    def test_new_lead_email_uses_the_branded_layout_with_a_button(self):
+        mail.outbox.clear()
+        lead = self.finish_quiz("daca-renewal", self.DACA_CLEAN)
+        notice = self.firm_mail()[0]
+        self.assertIn("New lead", notice.subject)
+        self.assertIn(f"/admin/cases/lead/{lead.id}/change/", notice.alternatives[0][0])
+
+    # -- pages ---------------------------------------------------------------------
+
+    def test_study_page_has_topic_icons_and_the_english_test(self):
+        call_command("seed_civics")
+        case = self.paid_case(Package.objects.get(application_type=self.n400, tier__level=Tier.Level.ENHANCED))
+        page = self.client.get(reverse("study:home")).content.decode()
+        self.assertIn('class="topic-ico"', page)
+        self.assertIn("English test", page)
+        self.assertIn("writing_vocab", page)
+
+    def test_filing_packet_button_sits_under_the_card_not_beside_mark_complete(self):
+        from pathlib import Path
+        from django.conf import settings
+        source = (Path(settings.BASE_DIR) / "templates/portal/step_detail.html").read_text()
+        after = source.index('class="step-after"')
+        submit = source.index('class="doc-submit"')
+        packet = source.index("Open my filing packet")
+        self.assertTrue(after < packet < submit)
+
+
+@override_settings(FIRM_NOTIFICATION_EMAIL="firm@example.com")
+class Dec9AfternoonTests(NewServicesBase):
+    """Dec 9 (afternoon): Help page, client questions, account menu, reminders."""
+
+    def daca_case(self, email="ana@example.com"):
+        return self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW), email=email)
+
+    # -- help ------------------------------------------------------------------
+
+    def test_help_page_has_common_questions_and_a_way_to_write_to_us(self):
+        self.daca_case()
+        page = self.client.get(reverse("portal:help")).content.decode()
+        self.assertIn("We're here to help", page)
+        self.assertIn("Common questions", page)
+        self.assertIn(reverse("portal:help_message"), page)
+        self.assertNotIn('class="eyebrow">Help', page)
+
+    @override_settings(ASSISTANT_MODE="clients")
+    def test_help_page_and_every_page_offer_the_assistant_when_it_is_on(self):
+        self.daca_case()
+        self.assertIn(reverse("assistant:ask"), self.client.get(reverse("portal:help")).content.decode())
+        self.assertContains(self.client.get(reverse("portal:dashboard")), 'id="fabBtn"')
+
+    @override_settings(ASSISTANT_MODE="staff")
+    def test_no_assistant_for_clients_while_it_is_staff_only(self):
+        self.daca_case()
+        self.assertNotContains(self.client.get(reverse("portal:dashboard")), 'id="fabBtn"')
+        self.assertNotContains(self.client.get(reverse("portal:help")), 'name="question"')
+
+    def test_a_question_is_saved_emailed_to_the_firm_and_not_sent_to_monday(self):
+        from cases.models import HelpRequest
+        case = self.daca_case()
+        mail.outbox.clear()
+        with mock.patch("cases.monday.push_lead") as push:
+            self.client.post(reverse("portal:help_message"), {"topic": "documents", "message": "Is my photo ok?"})
+        push.assert_not_called()
+        q = HelpRequest.objects.get(case=case)
+        self.assertEqual((q.topic, q.message), ("documents", "Is my photo ok?"))
+        self.assertTrue(any(m.to == ["firm@example.com"] for m in mail.outbox))
+
+    def test_more_than_three_questions_a_week_points_to_attorney_time(self):
+        from cases.models import HelpRequest
+        self.daca_case()
+        for i in range(4):
+            self.client.post(reverse("portal:help_message"), {"message": f"Question {i}"})
+        self.assertEqual(HelpRequest.objects.count(), 3)
+        self.assertContains(self.client.get(reverse("portal:help_message")), "a few questions this week")
+
+    def test_staff_see_questions_and_a_reply_marks_them_answered(self):
+        from cases.models import HelpRequest
+        case = self.daca_case()
+        self.client.post(reverse("portal:help_message"), {"message": "When do I file?"})
+        staff = User.objects.create_superuser("boss@example.com", "boss@example.com", "Str0ng!Pass")
+        self.client.force_login(staff)
+        self.assertContains(self.client.get(reverse("staff:queue")), "When do I file?")
+        self.assertContains(self.client.get(reverse("staff:case", args=[case.id])), "Questions from the client")
+        self.client.post(reverse("staff:case", args=[case.id]),
+                         {"action": "message", "subject": "Filing", "body": "Next week."})
+        self.assertIsNotNone(HelpRequest.objects.get(case=case).answered_at)
+
+    def test_assistant_answer_offers_to_send_the_question_to_a_person(self):
+        from django.test import override_settings as ov
+        case = self.daca_case()
+        from assistant.models import Exchange
+        Exchange.objects.create(user=case.client, case=case, question="Can I travel?", answer="Ask your attorney.")
+        with ov(ASSISTANT_MODE="clients"):
+            page = self.client.get(reverse("assistant:ask")).content.decode()
+        self.assertIn(reverse("portal:help_message") + "?q=Can%20I%20travel%3F", page)
+
+    # -- account menu and details --------------------------------------------------
+
+    def test_account_lives_in_the_top_menu_not_the_sidebar(self):
+        self.daca_case()
+        page = self.client.get(reverse("portal:dashboard")).content.decode()
+        self.assertIn('id="acctMenu"', page)
+        self.assertIn("Log out", page)
+        side = page[page.index('<aside class="app-side">'):page.index("</aside>")]
+        self.assertNotIn("Account settings", side)
+        self.assertNotIn("Add another service", side)
+
+    def test_email_change_password_comes_from_the_pop_up(self):
+        case = self.daca_case()
+        page = self.client.get(reverse("portal:account")).content.decode()
+        self.assertIn('id="pwDialog"', page)
+        self.assertNotIn("how we greet you", page)
+        r = self.client.post(reverse("portal:account"), {
+            "action": "details", "first_name": "Ana", "last_name": "Reyes", "email": "new@example.com",
+            "current_password": "wrong"})
+        self.assertContains(r, 'data-open="1"')
+        case.client.refresh_from_db()
+        self.assertEqual(case.client.email, "ana@example.com")
+
+    def test_reminders_can_be_turned_off_in_account_settings(self):
+        case = self.daca_case()
+        self.client.post(reverse("portal:account"), {
+            "action": "details", "first_name": "Ana", "last_name": "Reyes", "email": "ana@example.com"})
+        case.client.refresh_from_db()
+        self.assertFalse(case.client.wants_reminders)
+
+    # -- reminders -------------------------------------------------------------------
+
+    def quiet_case(self, days=6):
+        case = self.daca_case()
+        old = timezone.now() - timezone.timedelta(days=days)
+        Case.objects.filter(pk=case.pk).update(last_activity_at=old, created_at=old)
+        User.objects.filter(pk=case.client.pk).update(last_login=old)
+        case.steps.update(completed_at=None)
+        case.documents.update(uploaded_at=old)
+        return Case.objects.get(pk=case.pk)
+
+    def test_a_reminder_goes_out_after_five_quiet_days(self):
+        from cases.reminders import send_due_reminders
+        case = self.quiet_case()
+        mail.outbox.clear()
+        self.assertEqual(send_due_reminders(), 1)
+        email = next(m for m in mail.outbox if m.to == ["ana@example.com"])
+        self.assertIn("Your next step is waiting", email.subject)
+        self.assertIn("/reminders/off/", email.alternatives[0][0])
+        self.assertIn("List-Unsubscribe", email.extra_headers)
+        case.refresh_from_db()
+        self.assertEqual(case.reminders_sent, 1)
+
+    def test_no_reminder_when_active_recently_or_waiting_on_the_firm(self):
+        from cases.reminders import send_due_reminders
+        case = self.quiet_case(days=2)
+        self.assertEqual(send_due_reminders(), 0)
+        case = Case.objects.get(pk=case.pk)
+        Case.objects.filter(pk=case.pk).update(last_activity_at=timezone.now() - timezone.timedelta(days=9),
+                                               status=Case.Status.PENDING_REVIEW)
+        User.objects.filter(pk=case.client.pk).update(last_login=timezone.now() - timezone.timedelta(days=9))
+        self.assertEqual(send_due_reminders(), 0)
+
+    def test_at_most_weekly_and_three_per_step(self):
+        from cases.reminders import send_due_reminders
+        self.quiet_case(days=40)
+        now = timezone.now()
+        self.assertEqual(send_due_reminders(now), 1)
+        self.assertEqual(send_due_reminders(now + timezone.timedelta(days=3)), 0)     # too soon
+        self.assertEqual(send_due_reminders(now + timezone.timedelta(days=8)), 1)
+        self.assertEqual(send_due_reminders(now + timezone.timedelta(days=16)), 1)
+        self.assertEqual(send_due_reminders(now + timezone.timedelta(days=24)), 0)    # 3 already
+
+    def test_the_link_in_the_email_turns_reminders_off(self):
+        from cases.reminders import send_due_reminders, unsubscribe_token
+        case = self.quiet_case()
+        url = reverse("reminders_off", args=[unsubscribe_token(case.client)])
+        self.client.logout()
+        self.assertContains(self.client.get(url), "Turn off reminder emails?")
+        case.client.refresh_from_db()
+        self.assertTrue(case.client.wants_reminders)                     # opening the link alone does nothing
+        self.assertContains(self.client.post(url), "Reminders are off")
+        case.client.refresh_from_db()
+        self.assertFalse(case.client.wants_reminders)
+        self.assertEqual(send_due_reminders(), 0)
+        self.assertEqual(self.client.get(reverse("reminders_off", args=["forged"])).status_code, 404)
+
+    def test_send_reminders_command_has_a_dry_run(self):
+        from io import StringIO
+        self.quiet_case()
+        out = StringIO()
+        mail.outbox.clear()
+        call_command("send_reminders", "--dry-run", stdout=out)
+        self.assertIn("1 client would get a reminder", out.getvalue())
+        self.assertEqual(mail.outbox, [])
+
+
+class Dec9EveningTests(NewServicesBase):
+    def test_unread_message_has_a_dot_and_a_new_label(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        Message.objects.create(case=case, subject="Hello", body="Hi")
+        page = self.client.get(reverse("portal:messages")).content.decode()
+        self.assertIn('class="msg-dot"', page)
+        self.assertIn('class="msg-pill">New', page)
+
+    def test_client_can_change_a_reported_decision(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        case.steps.update(status="complete")
+        self.client.post(reverse("portal:finish"), {"outcome": "denied"})
+        self.assertContains(self.client.get(reverse("portal:finish")), "Chose the wrong answer?")
+        self.assertContains(self.client.get(reverse("portal:finish") + "?change=1"), 'value="approved"')
+        self.client.post(reverse("portal:finish"), {"outcome": "approved"})
+        case.refresh_from_db()
+        self.assertEqual(case.outcome, "approved")

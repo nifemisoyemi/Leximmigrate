@@ -1,0 +1,210 @@
+{% extends "portal/base_portal.html" %}
+
+{% block title %}Account settings — LexImmigrate<script>
+  // Password tab: tick each rule as it's met.
+  (function () {
+    var input = document.getElementById('id_new_password1'), list = document.getElementById('pwRules');
+    if (!input || !list) return;
+    var tests = {len: /.{8,}/, upper: /[A-Z]/, lower: /[a-z]/, num: /\d/, special: /[^A-Za-z0-9]/};
+    input.addEventListener('input', function () {
+      list.querySelectorAll('li').forEach(function (li) { li.classList.toggle('ok', tests[li.dataset.rule].test(input.value)); });
+    });
+  })();
+  (function () {
+    var dialog = document.getElementById('pwDialog');
+    if (!dialog) return;
+    var form = dialog.closest('form');
+    var email = document.getElementById('id_email');
+    var hidden = document.getElementById('id_current_password');
+    var input = document.getElementById('pwInput');
+    function open() { if (dialog.showModal) { dialog.showModal(); input.focus(); } }
+    form.addEventListener('submit', function (e) {
+      var changed = email.value.trim().toLowerCase() !== dialog.dataset.original.toLowerCase();
+      if (changed && !hidden.value) { e.preventDefault(); open(); }
+    });
+    document.getElementById('pwOk').addEventListener('click', function () {
+      if (!input.value) { input.focus(); return; }
+      hidden.value = input.value; dialog.close(); form.submit();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('pwOk').click(); }
+    });
+    document.getElementById('pwCancel').addEventListener('click', function () { dialog.close(); });
+    if (dialog.dataset.open) open();
+  })();
+</script>
+{% endblock %}
+
+{% block portal %}
+  <span class="eyebrow">Account</span>
+  <h1 class="app-h1">Account settings</h1>
+  <p class="app-sub">Your details, your password, and what you've bought.</p>
+
+  {% for m in messages %}<div class="acct-flash">{{ m }}</div>{% endfor %}
+
+  <div class="acct-tabs" role="tablist">
+    <a href="?tab=details" class="{% if section == 'details' %}on{% endif %}">Your details</a>
+    <a href="?tab=password" class="{% if section == 'password' %}on{% endif %}">Password</a>
+    <a href="?tab=services" class="{% if section == 'services' %}on{% endif %}">Services and payments</a>
+    <a href="?tab=close" class="{% if section == 'close' %}on{% endif %}">Close account</a>
+  </div>
+
+  {% if section == 'details' %}
+  <section class="acct-card">
+    <div class="acct-head">
+      <span class="acct-avatar" aria-hidden="true">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</span>
+      <div><h2>{{ user.get_full_name }}</h2><p>{{ user.email }}</p></div>
+    </div>
+    <form method="post" class="acct-form" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="details">
+      <div class="acct-grid">
+        <div class="field"><label for="id_first_name">First name</label>{{ details.first_name }}{{ details.first_name.errors }}</div>
+        <div class="field"><label for="id_last_name">Last name</label>{{ details.last_name }}{{ details.last_name.errors }}</div>
+        <div class="field"><label for="id_email">Email</label>{{ details.email }}{{ details.email.errors }}
+          <small>You log in with this email, and it's where we send updates.</small></div>
+        <div class="field"><label for="id_phone">Phone</label>{{ details.phone }}{{ details.phone.errors }}</div>
+      </div>
+      <label class="acct-check">{{ details.wants_reminders }} Email me a short reminder when a step has been waiting for a while</label>
+      <input type="hidden" name="current_password" id="id_current_password" value="">
+      <dialog class="pw-dialog" id="pwDialog" data-original="{{ user.email }}" {% if details.current_password.errors %}data-open="1"{% endif %}>
+        <h2>Confirm it's you</h2>
+        <p>To change the email on your account, type your password.</p>
+        <label for="pwInput">Password</label>
+        <input type="password" id="pwInput" autocomplete="current-password">
+        {% if details.current_password.errors %}<span class="errorlist">That password isn't right. Please try again.</span>{% endif %}
+        <div class="pw-actions">
+          <button type="button" class="btn btn-ghost" id="pwCancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="pwOk">Change my email</button>
+        </div>
+      </dialog>
+      <button type="submit" class="btn btn-primary">Save my details</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if section == 'password' %}
+  <section class="acct-card acct-split">
+    <div>
+      <h2 class="acct-h2">Change your password</h2>
+      <form method="post" class="acct-form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="password">
+        <div class="field"><label for="id_old_password">Current password</label>{{ password.old_password }}{{ password.old_password.errors }}</div>
+        <div class="field"><label for="id_new_password1">New password</label>{{ password.new_password1 }}{{ password.new_password1.errors }}
+          <ul class="pw-rules" id="pwRules">
+            <li data-rule="len">At least 8 characters</li>
+            <li data-rule="upper">An uppercase letter (A–Z)</li>
+            <li data-rule="lower">A lowercase letter (a–z)</li>
+            <li data-rule="num">A number (0–9)</li>
+            <li data-rule="special">A special character, like ! ? # or @</li>
+          </ul></div>
+        <div class="field"><label for="id_new_password2">New password again</label>{{ password.new_password2 }}{{ password.new_password2.errors }}</div>
+        <button type="submit" class="btn btn-primary">Change my password</button>
+      </form>
+    </div>
+    <aside class="acct-aside">
+      <h3>Your new password must have</h3>
+      <ul>
+        <li>At least 8 characters</li>
+        <li>An uppercase and a lowercase letter</li>
+        <li>A number and a special character</li>
+      </ul>
+      <h3>It also can't be</h3>
+      <ul>
+        <li>Too close to your name or email</li>
+        <li>A very common password, like "Password1!"</li>
+        <li>Only numbers</li>
+      </ul>
+      <h3>Forgot your current password?</h3>
+      <p>Log out, then choose "Forgot your password?" on the login page. We'll email you a link to set a new one.</p>
+    </aside>
+  </section>
+  {% endif %}
+
+  {% if section == 'services' %}
+  <section class="acct-card">
+    <h2 class="acct-h2">Your services</h2>
+    <ul class="acct-list">
+      {% for row in services %}
+      <li>
+        <div><strong>{{ row.case.application_type.display_name }}</strong>
+          <span>{{ row.case.package.tier.name }} · started {{ row.case.created_at|date:"F j, Y" }} · {{ row.case.get_status_display }}</span></div>
+        <div class="acct-actions">
+          <a href="{% url 'portal:switch_case' row.case.id %}" class="btn btn-ghost btn-sm">Open</a>
+          {% if row.can_upgrade %}<a href="{% url 'portal:switch_case' row.case.id %}?next=upgrade" class="btn btn-ghost btn-sm">Upgrade my package</a>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <a href="{% url 'quiz:start' %}" class="acct-add">+ Add another service</a>
+  </section>
+
+  <section class="acct-card">
+    <h2 class="acct-h2">Payments and receipts</h2>
+    {% if payments %}
+    <ul class="acct-list">
+      {% for p in payments %}
+      <li>
+        <div><strong>{{ p.amount_display }}</strong>
+          <span>{{ p.paid_at|date:"F j, Y" }} · {{ p.package.application_type.display_name }}, {{ p.package.tier.name }}{% if p.upgrade_for_id %} (upgrade){% endif %}</span></div>
+        <a href="{% url 'portal:receipt' p.id %}" class="btn btn-ghost btn-sm">Download receipt</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <p class="acct-note">No payments yet.</p>
+    {% endif %}
+    <p class="acct-note">Payments are handled by Stripe. We never see or keep your card number. Government filing fees are paid to USCIS directly and are not listed here.</p>
+  </section>
+  {% endif %}
+
+  {% if section == 'close' %}
+  <section class="acct-card">
+    <h2 class="acct-h2">Close your account</h2>
+    <p class="acct-text">If you no longer want to use LexImmigrate, we can close your account and end your portal access. As a law firm, we are required to keep a copy of your case file for a period of time, so a member of our team will contact you to confirm before anything changes.</p>
+    <p class="acct-text">Payments are non-refundable. If you have a question about your case instead, <a href="{% url 'portal:help_message' %}">send us a message</a>.</p>
+    <form method="post" class="acct-form" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="close">
+      <div class="field"><label for="id_reason">{{ closing.reason.label }}</label>{{ closing.reason }}</div>
+      <label class="acct-check">{{ closing.confirm }} {{ closing.confirm.label }}</label>
+      {{ closing.confirm.errors }}
+      <button type="submit" class="btn btn-ghost acct-danger">Ask to close my account</button>
+    </form>
+  </section>
+  {% endif %}
+<script>
+  // Password tab: tick each rule as it's met.
+  (function () {
+    var input = document.getElementById('id_new_password1'), list = document.getElementById('pwRules');
+    if (!input || !list) return;
+    var tests = {len: /.{8,}/, upper: /[A-Z]/, lower: /[a-z]/, num: /\d/, special: /[^A-Za-z0-9]/};
+    input.addEventListener('input', function () {
+      list.querySelectorAll('li').forEach(function (li) { li.classList.toggle('ok', tests[li.dataset.rule].test(input.value)); });
+    });
+  })();
+  (function () {
+    var dialog = document.getElementById('pwDialog');
+    if (!dialog) return;
+    var form = dialog.closest('form');
+    var email = document.getElementById('id_email');
+    var hidden = document.getElementById('id_current_password');
+    var input = document.getElementById('pwInput');
+    function open() { if (dialog.showModal) { dialog.showModal(); input.focus(); } }
+    form.addEventListener('submit', function (e) {
+      var changed = email.value.trim().toLowerCase() !== dialog.dataset.original.toLowerCase();
+      if (changed && !hidden.value) { e.preventDefault(); open(); }
+    });
+    document.getElementById('pwOk').addEventListener('click', function () {
+      if (!input.value) { input.focus(); return; }
+      hidden.value = input.value; dialog.close(); form.submit();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('pwOk').click(); }
+    });
+    document.getElementById('pwCancel').addEventListener('click', function () { dialog.close(); });
+    if (dialog.dataset.open) open();
+  })();
+</script>
+{% endblock %}

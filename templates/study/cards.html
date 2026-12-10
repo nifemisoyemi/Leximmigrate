@@ -1,4 +1,5 @@
 {% extends "portal/base_portal.html" %}
+{% load study_icons %}
 
 {% block title %}Flashcards — LexImmigrate{% endblock %}
 
@@ -14,37 +15,44 @@
   <p class="app-sub">Say your answer out loud, then turn the card over to check it.</p>
 
   <div class="deck" id="deck" data-mark-url="{% url 'study:mark' %}">
-    <div class="deck-count"><span id="deckPos">1</span> of {{ deck|length }}</div>
-
-    <button type="button" class="flash" id="flash" aria-live="polite">
-      <span class="flash-inner">
-        <span class="flash-face flash-front">
-          <small id="flashNum"></small>
-          <span class="flash-q" id="flashQ"></span>
-          <em>Tap to see the answer</em>
-        </span>
-        <span class="flash-face flash-back">
-          <small id="flashLabel"></small>
-          <ul id="flashA"></ul>
-          <span class="flash-note" id="flashNote"></span>
-        </span>
-      </span>
-    </button>
-
-    <div class="deck-buttons" id="deckButtons" hidden>
-      <button type="button" class="btn btn-ghost" data-right="no">Still learning</button>
-      <button type="button" class="btn btn-primary" data-right="yes">I knew it</button>
+    <div class="deck-top">
+      <span class="deck-pill learn"><b id="cLearning">0</b> Still learning</span>
+      <span class="deck-count"><span id="deckPos">1</span> / {{ deck|length }}</span>
+      <span class="deck-pill know">Know <b id="cKnown">0</b></span>
     </div>
-    <div class="deck-nav">
-      <button type="button" class="linklike" id="deckPrev">← Previous</button>
-      <button type="button" class="linklike" id="deckSkip">Skip →</button>
+
+    <div class="deck-stage" id="stage">
+      <button type="button" class="flash" id="flash" aria-live="polite">
+        <span class="flash-inner">
+          <span class="flash-face flash-front">
+            <small id="flashNum"></small>
+            <span class="flash-q" id="flashQ"></span>
+            <span class="flash-hint">Press <kbd>Space</kbd> or click the card to flip it</span>
+          </span>
+          <span class="flash-face flash-back">
+            <small id="flashLabel"></small>
+            <ul id="flashA"></ul>
+            <span class="flash-note" id="flashNote"></span>
+            <span class="flash-hint">Did you know it? Use the buttons below, or press <kbd>←</kbd> / <kbd>→</kbd> to move</span>
+          </span>
+        </span>
+      </button>
+    </div>
+
+    <div class="deck-bar" id="deckBar">
+      <button type="button" class="linklike left" id="deckPrev">← Previous</button>
+      <div class="deck-judge" id="deckButtons">
+        <button type="button" class="round-btn no" data-right="no" title="Still learning" aria-label="Still learning">{% icon "x" 26 %}</button>
+        <button type="button" class="round-btn yes" data-right="yes" title="I knew it" aria-label="I knew it">{% icon "check" 26 %}</button>
+      </div>
+      <button type="button" class="linklike right" id="deckSkip">Skip →</button>
     </div>
 
     <div class="deck-done" id="deckDone" hidden>
       <h2>You finished this set</h2>
       <p><span id="doneKnown">0</span> you knew · <span id="doneLearning">0</span> still learning</p>
-      <a href="" class="btn btn-ghost">Go through it again</a>
-      <a href="{% url 'study:home' %}" class="btn btn-primary">Back to your study program</a>
+      <div><a href="" class="btn btn-ghost">Go through it again</a>
+      <a href="{% url 'study:home' %}" class="btn btn-primary">Back to your study program</a></div>
     </div>
   </div>
 
@@ -53,17 +61,16 @@
   <script>
   (function () {
     var deck = JSON.parse(document.getElementById('deck-data').textContent);
-    var box = document.getElementById('deck');
-    var flash = document.getElementById('flash');
-    var buttons = document.getElementById('deckButtons');
-    var done = document.getElementById('deckDone');
+    var box = document.getElementById('deck'), stage = document.getElementById('stage');
+    var flash = document.getElementById('flash'), done = document.getElementById('deckDone');
     var token = document.querySelector('#markForm input[name=csrfmiddlewaretoken]').value;
-    var at = 0, known = 0, learning = 0;
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var at = 0, known = 0, learning = 0, moving = false;
 
-    function show() {
+    function fill() {
       if (at >= deck.length) {
-        flash.hidden = true; buttons.hidden = true;
-        box.querySelector('.deck-nav').hidden = true; box.querySelector('.deck-count').hidden = true;
+        stage.hidden = true; document.getElementById('deckBar').hidden = true;
+        box.querySelector('.deck-top').hidden = true;
         document.getElementById('doneKnown').textContent = known;
         document.getElementById('doneLearning').textContent = learning;
         done.hidden = false;
@@ -71,7 +78,6 @@
       }
       var card = deck[at];
       flash.classList.remove('flipped');
-      buttons.hidden = true;
       document.getElementById('deckPos').textContent = at + 1;
       document.getElementById('flashNum').textContent = 'Question ' + card.number;
       document.getElementById('flashQ').textContent = card.text;
@@ -79,39 +85,49 @@
       var list = document.getElementById('flashA');
       list.innerHTML = '';
       card.answers.forEach(function (a) { var li = document.createElement('li'); li.textContent = a; list.appendChild(li); });
-      // Make the card tall enough to show every answer without scrolling.
-      var tall = Math.max(300, 130 + card.answers.length * 36) + 'px';
-      flash.style.minHeight = tall;
-      flash.querySelector('.flash-inner').style.minHeight = tall;
       var note = card.note || '';
       if (card.changes) note = (note ? note + ' ' : '') + 'This answer can change, so check it again before your interview.';
       document.getElementById('flashNote').textContent = note;
+      document.getElementById('deckPrev').disabled = at === 0;
     }
-    flash.addEventListener('click', function () {
-      flash.classList.toggle('flipped');
-      buttons.hidden = !flash.classList.contains('flipped');
-    });
-    buttons.addEventListener('click', function (e) {
-      var right = e.target.getAttribute('data-right');
-      if (!right) return;
-      var card = deck[at];
-      var body = new FormData();
+    // Slide the old card out and the new one in (forward = to the left).
+    function go(step) {
+      var next = at + step;
+      if (next < 0 || moving) return;
+      if (reduce) { at = next; fill(); return; }
+      moving = true;
+      stage.className = 'deck-stage ' + (step > 0 ? 'out-left' : 'out-right');
+      setTimeout(function () {
+        at = next; fill();
+        stage.className = 'deck-stage ' + (step > 0 ? 'in-right' : 'in-left');
+        setTimeout(function () { stage.className = 'deck-stage'; moving = false; }, 270);
+      }, 180);
+    }
+    function judge(right) {
+      if (at >= deck.length || moving) return;
+      var card = deck[at], body = new FormData();
       body.append('csrfmiddlewaretoken', token);
       body.append('question', card.id);
       body.append('right', right);
       fetch(box.getAttribute('data-mark-url'), { method: 'POST', body: body, credentials: 'same-origin' });
       if (right === 'yes') known++; else learning++;
-      at++; show();
+      document.getElementById('cKnown').textContent = known;
+      document.getElementById('cLearning').textContent = learning;
+      go(1);
+    }
+    flash.addEventListener('click', function () { flash.classList.toggle('flipped'); });
+    document.getElementById('deckButtons').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-right]'); if (b) judge(b.getAttribute('data-right'));
     });
-    document.getElementById('deckSkip').addEventListener('click', function () { at++; show(); });
-    document.getElementById('deckPrev').addEventListener('click', function () { if (at > 0) { at--; show(); } });
+    document.getElementById('deckSkip').addEventListener('click', function () { go(1); });
+    document.getElementById('deckPrev').addEventListener('click', function () { go(-1); });
     document.addEventListener('keydown', function (e) {
-      if (done.hidden === false) return;
+      if (!done.hidden) return;
       if (e.key === ' ' || e.key === 'Enter') { if (document.activeElement !== flash) { e.preventDefault(); flash.click(); } }
-      if (e.key === 'ArrowRight') { at++; show(); }
-      if (e.key === 'ArrowLeft' && at > 0) { at--; show(); }
+      if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
     });
-    show();
+    fill();
   })();
   </script>
   {% endif %}

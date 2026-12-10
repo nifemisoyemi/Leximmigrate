@@ -32,7 +32,8 @@ def _html_paragraphs(text):
     return out
 
 
-def _send(to_email, subject, template_name, context, *, button=None, attachments=None):
+def _send(to_email, subject, template_name, context, *, button=None, attachments=None,
+          unsubscribe_url=""):
     """Send one email in two forms: plain text (the .txt template, as before)
     and a branded HTML version built from the same text.
 
@@ -47,6 +48,7 @@ def _send(to_email, subject, template_name, context, *, button=None, attachments
         site = settings.SITE_URL
         message = EmailMultiAlternatives(
             subject=subject, body=text, from_email=settings.DEFAULT_FROM_EMAIL, to=[to_email],
+            headers={"List-Unsubscribe": f"<{unsubscribe_url}>"} if unsubscribe_url else None,
         )
         # The logo travels inside the email itself, so it shows on every
         # server (even the password-protected staging site) and offline.
@@ -61,6 +63,7 @@ def _send(to_email, subject, template_name, context, *, button=None, attachments
             "button_label": button[0] if button else "",
             "button_url": f"{site}{button[1]}" if button else "",
             "logo_src": logo_src,
+            "unsubscribe_url": unsubscribe_url,
         })
         message.attach_alternative(html, "text/html")
         for name, content, mime in attachments or []:
@@ -277,3 +280,54 @@ def send_upgraded(case):
 def send_returned_for_changes(case):
     """Staff sent the whole set back: the same single notice."""
     notify_changes_needed(case)
+
+
+# --- Notices to the firm --------------------------------------------------------
+# Sent to FIRM_NOTIFICATION_EMAIL (set in .env). They use the same branded
+# layout as client emails, with a button that opens the right staff page.
+
+def _firm(subject, template_name, context, button):
+    _send(getattr(settings, "FIRM_NOTIFICATION_EMAIL", ""), subject,
+          template_name, context, button=button)
+
+
+def notify_firm_new_lead(lead):
+    _firm(f"New lead: {lead.first_name} {lead.last_name}", "firm_new_lead",
+          {"lead": lead}, ("Open this lead", f"/admin/cases/lead/{lead.pk}/change/"))
+
+
+def notify_firm_new_case(case):
+    _firm(f"New client: {case.client.get_full_name()} bought {case.package.tier.name}",
+          "firm_new_case", {"case": case}, ("Open this case", f"/staff/case/{case.pk}/"))
+
+
+def notify_firm_review_ready(case):
+    _firm(f"Ready for review: {case.client.get_full_name()}", "firm_review_ready",
+          {"case": case}, ("Review the documents", f"/staff/case/{case.pk}/"))
+
+
+def notify_firm_help_request(case, user, message):
+    _firm(f"Question from {user.get_full_name() or user.email}", "firm_help_request",
+          {"case": case, "user": user, "message": message},
+          ("Open this case", f"/staff/case/{case.pk}/"))
+
+
+def send_email_changed(user, old_email):
+    """Tell the old address that the account's email changed, in case it
+    was not the client who changed it."""
+    _send(old_email, "Your LexImmigrate email was changed", "email_changed",
+          {"user": user, "old_email": old_email})
+
+
+def notify_firm_close_request(user, reason):
+    _firm(f"Account closing request: {user.get_full_name() or user.email}",
+          "firm_close_request", {"user": user, "reason": reason},
+          ("Open this client", f"/admin/accounts/user/{user.pk}/change/"))
+
+
+def send_step_reminder(case, step, unsubscribe_url):
+    title = step.template.title
+    _send(case.client.email, f"Your next step is waiting: {title}", "step_reminder",
+          {"case": case, "step": step, "is_study": step.template.is_study_step},
+          button=("Continue my case", f"/portal/step/{step.id}/"),
+          unsubscribe_url=unsubscribe_url)

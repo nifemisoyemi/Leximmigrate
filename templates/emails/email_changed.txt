@@ -1,0 +1,7 @@
+Hi {{ user.first_name }},
+
+The email address on your LexImmigrate account was changed from {{ old_email }} to {{ user.email }}. From now on, log in and get our emails at the new address.
+
+If you did not make this change, please contact us right away at info@leximmigrate.com.
+
+— The LexImmigrate team

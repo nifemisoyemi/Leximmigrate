@@ -1,0 +1,6 @@
+{{ user.get_full_name }} ({{ user.email }}) asked to close their LexImmigrate account.
+
+{% if reason %}Their note:
+"{{ reason }}"
+
+{% endif %}Please contact them to confirm. Their case files stay with the firm as your record-keeping rules require; only their portal access needs to end. To turn off their login, open their user page and untick "Active".

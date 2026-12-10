@@ -3,25 +3,31 @@
 {% block title %}Ask a question — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <span class="eyebrow">Assistant</span>
-  <h1 class="app-h1">Ask a question</h1>
-  <p class="app-sub">Ask about your steps, your documents, or how the portal works. The assistant gives general information. It is not a lawyer and cannot give legal advice.</p>
+  <div class="ask">
+    <a href="{% url 'portal:help' %}" class="portal-back">← Back to help</a>
+    <h1 class="app-h1">Ask a question</h1>
+    <p class="app-sub">Ask about your steps, your documents, or how the portal works.</p>
 
-  <div class="chat">
-    {% for e in exchanges %}
-      <div class="chat-q">{{ e.question }}</div>
-      <div class="chat-a">{{ e.answer|linebreaksbr }}</div>
-    {% empty %}
-      <div class="chat-empty">
-        <p>Some things you can ask:</p>
-        <ul><li>What do I do next?</li><li>Which documents am I still missing?</li><li>Where do I upload my form?</li></ul>
-      </div>
-    {% endfor %}
+    <div class="chat">
+      {% for e in exchanges %}
+        <div class="chat-q">{{ e.question }}</div>
+        <div class="chat-row"><span class="chat-av" aria-hidden="true">LX</span><div class="chat-a">{{ e.answer|linebreaksbr }}</div></div>
+        {% if forloop.last %}
+        <div class="chat-handoff"><span>Need a person instead? Our team replies within 1 to 3 business days.</span>
+          <a href="{% url 'portal:help_message' %}?q={{ e.question|urlencode }}">Send this to our team →</a></div>
+        {% endif %}
+      {% empty %}
+        <div class="chat-empty">
+          <p>Some things you can ask:</p>
+          <ul><li>What do I do next?</li><li>Which documents am I still missing?</li><li>Where do I upload my form?</li></ul>
+        </div>
+      {% endfor %}
+    </div>
+
+    <form method="post" class="chat-form">{% csrf_token %}
+      <textarea name="question" rows="2" maxlength="800" placeholder="Ask another question" required autofocus></textarea>
+      <button type="submit" class="btn btn-primary">Ask</button>
+    </form>
+    <p class="chat-disc">Answers come from LexImmigrate's guides, not from an attorney, and are not legal advice. Please don't type A-Numbers or Social Security numbers here.</p>
   </div>
-
-  <form method="post" class="chat-form">{% csrf_token %}
-    <textarea name="question" rows="2" maxlength="800" placeholder="Type your question" required autofocus></textarea>
-    <button type="submit" class="btn btn-primary">Ask</button>
-  </form>
-  <p class="study-small">For questions about your own situation, use <a href="{% url 'portal:help' %}">Get Help</a> to reach the team. Please don't type ID numbers here.</p>
 {% endblock %}

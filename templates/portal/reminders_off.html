@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Reminder emails — LexImmigrate{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="wrap" style="max-width:620px;padding:70px 0">
+    {% if done %}
+      <h1 class="app-h1">Reminders are off</h1>
+      <p class="app-sub" style="margin-top:10px">You won't get reminder emails anymore. You'll still get important updates about your case, like approvals and messages from your attorney. You can turn reminders back on anytime in Account settings.</p>
+    {% else %}
+      <h1 class="app-h1">Turn off reminder emails?</h1>
+      <p class="app-sub" style="margin-top:10px">{% if first_name %}Hi {{ first_name }}. {% endif %}We send a short reminder when a step in your case has been waiting for a while, at most once a week. Important updates about your case will still come.</p>
+      <form method="post" style="margin-top:22px">{% csrf_token %}
+        <button type="submit" class="btn btn-primary">Turn off reminders</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
