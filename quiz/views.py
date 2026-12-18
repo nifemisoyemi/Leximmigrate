@@ -331,7 +331,9 @@ def contact(request):
 
     if request.method == "POST":
         form = ContactForm(request.POST)
-        if form.is_valid():
+        if form.is_valid() and not _lead_allowed(request):
+            form.add_error(None, "We've received a lot of requests from this connection. Please try again in an hour.")
+        elif form.is_valid():
             lead = _create_lead(form.cleaned_data, state)
             request.session[LEAD_KEY] = lead.id
             return redirect("quiz:result")
@@ -339,6 +341,13 @@ def contact(request):
         form = ContactForm()
 
     return render(request, "quiz/contact.html", {"form": form})
+
+
+def _lead_allowed(request):
+    """At most 15 new leads an hour from one connection, so the eligibility
+    check can't be used to flood the firm's intake board."""
+    from config.security import client_ip, throttle
+    return throttle("lead-ip", client_ip(request), 15, 3600)
 
 
 def _recommended_package(state):
@@ -416,6 +425,8 @@ def followup(request):
             "app": _application(state),
         })
 
+    if not _lead_allowed(request):
+        return redirect("quiz:result")
     lead = _create_lead(form.cleaned_data, state)
     push_lead(lead, REASON_NOT_ELIGIBLE, details=state.get("stop_reason", ""))
     request.session[SESSION_KEY + "_followup_done"] = True

@@ -3,23 +3,72 @@
 {% block title %}Payment {% if paid %}confirmed{% else %}processing{% endif %} — LexImmigrate{% endblock %}
 
 {% block content %}
-<section>
-  <div class="wrap confirm-wrap">
+<section class="paid-page">
+  <div class="wrap paid-wrap">
     {% if paid %}
-      <span class="eyebrow">Payment confirmed</span>
-      <h2>Welcome aboard, {{ request.user.first_name }}</h2>
-      <div class="confirm-card">
-        <p>Your <strong>{{ payment.package.tier.name }}</strong> package is active and your case has been created.</p>
-        <p style="color:var(--muted);margin-top:8px">A receipt has been sent to {{ request.user.email }} by Stripe.</p>
-        <a href="{% url 'checkout:done' %}" class="btn btn-primary btn-lg" style="margin-top:18px;width:100%;justify-content:center">Go to my case</a>
+      {% with tier=payment.package.tier %}
+      <div class="paid-hero">
+        <div class="paid-check" aria-hidden="true">
+          <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+        </div>
+        <span class="eyebrow">Payment confirmed</span>
+        <h1>Welcome aboard{% if request.user.first_name %}, {{ request.user.first_name }}{% endif %}.</h1>
+        <p class="paid-lede">Your case is open and your checklist is ready. Here's what you bought and what happens next.</p>
       </div>
+
+      <div class="paid-card">
+        <div class="paid-summary">
+          <div>
+            <span class="paid-label">Your service</span>
+            <strong>{{ payment.package.application_type.name }}</strong>
+            <span class="paid-tier">{{ tier.name }} package</span>
+          </div>
+          <div class="paid-amount">
+            <span class="paid-label">Paid</span>
+            <strong>{{ payment.amount_display }}</strong>
+            <span class="paid-tier">{{ payment.paid_at|date:"F j, Y" }}</span>
+          </div>
+        </div>
+
+        <ol class="paid-next">
+          <li>
+            <span class="paid-n">1</span>
+            <div><strong>Start your first step</strong>
+              <p>Your case is broken into short steps. Each one tells you exactly what to do and what to upload.</p></div>
+          </li>
+          <li>
+            <span class="paid-n">2</span>
+            <div><strong>Upload your documents</strong>
+              <p>Scans or clear phone photos are fine. Only you and our team can open them.</p></div>
+          </li>
+          <li>
+            <span class="paid-n">3</span>
+            {% if tier.included_meetings %}
+            <div><strong>Book your attorney meeting</strong>
+              <p>Your package includes {{ tier.included_meetings }} meeting{{ tier.included_meetings|pluralize }} with the attorney. Pick a time from the Appointments tab whenever you're ready.</p></div>
+            {% else %}
+            <div><strong>We review and keep you posted</strong>
+              <p>Our team checks your work and writes to you in Messages if anything needs fixing.</p></div>
+            {% endif %}
+          </li>
+        </ol>
+
+        <a href="{% url 'checkout:done' %}" class="btn btn-primary btn-lg paid-go">Go to my case →</a>
+        <p class="paid-foot">
+          A receipt is on its way to {{ request.user.email }}.
+          <a href="{% url 'portal:receipt' payment.id %}">Download receipt (PDF)</a>
+        </p>
+      </div>
+      {% endwith %}
     {% else %}
-      <span class="eyebrow">One moment</span>
-      <h2>Confirming your payment…</h2>
-      <div class="confirm-card">
-        <p>Stripe has received your payment and we're confirming it — this usually takes a few seconds.</p>
-        <a href="" class="btn btn-ghost" style="margin-top:16px">Refresh</a>
+      <div class="paid-hero">
+        <div class="paid-spin" aria-hidden="true"></div>
+        <span class="eyebrow">One moment</span>
+        <h1>Confirming your payment…</h1>
+        <p class="paid-lede" aria-live="polite">Stripe has your payment and we're setting up your case. This usually takes a few seconds, and this page will update on its own.</p>
+        <a href="" class="btn btn-ghost">Refresh now</a>
       </div>
+      <script>setTimeout(function(){ location.reload(); }, 4000);</script>
     {% endif %}
   </div>
 </section>

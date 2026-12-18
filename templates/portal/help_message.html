@@ -4,7 +4,8 @@
 {% block title %}Message our team — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <a href="{% url 'portal:help' %}" class="portal-back">← Back to help</a>
+  {% if back %}<a href="{{ back.url }}" class="portal-back">← {{ back.label }}</a>
+  {% else %}<a href="{% url 'portal:help' %}" class="portal-back">← Back to help</a>{% endif %}
   {% for m in messages %}<div class="acct-flash">{{ m }}</div>{% endfor %}
 
   <div class="touch">
@@ -39,7 +40,7 @@
       <div class="f"><label for="message">Your message</label>
         <textarea name="message" id="message" rows="7" required placeholder="Tell us what you need help with.">{{ message }}</textarea>
         {% if error == "empty" %}<span class="errorlist">Please write your message.</span>{% endif %}</div>
-      <div class="touch-foot"><small>We already know your case, so there's no need to repeat it.</small><button type="submit" class="btn btn-primary">Send message</button></div>
+      <div class="touch-foot"><small>We already have your case details.</small><button type="submit" class="btn btn-primary">Send message</button></div>
     </form>
     {% endif %}
   </div>

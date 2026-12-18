@@ -1,3 +1,4 @@
+import logging
 """
 checkout: the conversion flow — package selection, non-refundable confirmation,
 account handoff (accounts app), and Stripe payment.
@@ -25,6 +26,7 @@ from quiz.views import LEAD_KEY
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
+logger = logging.getLogger(__name__)
 CHECKOUT_KEY = "checkout"          # {"package_id": int, "acknowledged": True}
 HELP_SENT_KEY = "checkout_help_sent"
 
@@ -152,11 +154,12 @@ def help_me(request):
     if not lead:
         return redirect("quiz:start")
 
-    if not request.session.get(HELP_SENT_KEY):
+    from config.security import client_ip, throttle
+    if not request.session.get(HELP_SENT_KEY) and throttle("help-ip", client_ip(request), 10, 3600):
         rec = lead.recommended_package.tier.name if lead.recommended_package else "none"
         push_lead(lead, REASON_PACKAGE_QUESTION, details=f"Recommended: {rec}. Wants help choosing a package.")
         request.session[HELP_SENT_KEY] = True
-        messages.success(request, "Got it — your information has been sent to our team, and someone will reach out within 1-3 business days to help you choose.")
+        messages.success(request, "Your information is with our team. Someone will reach out within 1 to 3 business days to help you choose the right package.")
     return redirect("checkout:packages")
 
 
@@ -238,7 +241,7 @@ def success(request):
     session_id = request.GET.get("session_id", "")
     payment = (
         Payment.objects
-        .select_related("package__tier", "case")
+        .select_related("package__tier", "package__application_type", "case")
         .filter(user=request.user, stripe_checkout_session_id=session_id)
         .first()
     )
@@ -269,6 +272,10 @@ def done(request):
 def stripe_webhook(request):
     payload = request.body
     sig_header = request.META.get("HTTP_STRIPE_SIGNATURE", "")
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        # Without the secret anyone could forge a "paid" event. Refuse.
+        logger.error("Stripe webhook called but STRIPE_WEBHOOK_SECRET is not set.")
+        return HttpResponse(status=503)
     try:
         event = stripe.Webhook.construct_event(
             payload, sig_header, settings.STRIPE_WEBHOOK_SECRET
@@ -289,14 +296,24 @@ def _fulfill(session):
     Stripe retries webhooks, so a second delivery must change nothing."""
     if session["payment_status"] != "paid":
         return
-    payment = (
-        Payment.objects
-        .select_related("user", "package__application_type")
-        .filter(stripe_checkout_session_id=session["id"])
-        .first()
-    )
-    if payment is None or payment.status == Payment.Status.PAID:
-        return
+    with transaction.atomic():
+        # Lock the row so two deliveries of the same event can't both create a case.
+        payment = (
+            Payment.objects.select_for_update()
+            .filter(stripe_checkout_session_id=session["id"])
+            .first()
+        )
+        if payment is None or payment.status == Payment.Status.PAID:
+            return
+        total = session.get("amount_total")
+        if total is not None and int(total) != payment.amount_cents:
+            logger.error("Stripe session %s paid %s, expected %s. Not fulfilled.",
+                         session["id"], total, payment.amount_cents)
+            return
+        _fulfill_locked(payment, session)
+
+
+def _fulfill_locked(payment, session):
 
     # An upgrade: the client already has a case and paid the difference to
     # move it up to a higher package.

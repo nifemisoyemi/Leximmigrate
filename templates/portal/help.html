@@ -22,6 +22,7 @@
         <button name="question" value="When is my attorney meeting?">When is my attorney meeting?</button>
         <button name="question" value="What happens after I file?">What happens after I file?</button>
       </form>
+      {% if past_questions %}<p class="hc-past"><a href="{% url 'assistant:ask' %}">Go to chat →</a></p>{% endif %}
       <p class="hc-note">Answers explain the portal and the process. They are not legal advice. For questions about your own situation, we'll connect you with your attorney.</p>
     {% else %}
       <p class="hc-sub">Quick answers to common questions, and the fastest ways to reach a person on our team.</p>

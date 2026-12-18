@@ -154,3 +154,11 @@ class VisibilityTests(AssistantBase):
                          {"action": "rate", "exchange": exchange.id, "good": "yes"})
         exchange.refresh_from_db()
         self.assertTrue(exchange.is_good)
+
+
+class AssistantKnowledgeTests(TestCase):
+    def test_general_knowledge_is_sent_with_every_question(self):
+        from assistant.knowledge import KNOWLEDGE
+        self.assertIn("YSL Immigration Lawyers", KNOWLEDGE)
+        self.assertIn("Upgrade my package", KNOWLEDGE)
+        self.assertNotIn("$", KNOWLEDGE)   # no prices or fee amounts

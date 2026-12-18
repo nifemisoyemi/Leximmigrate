@@ -1,39 +1,6 @@
 {% extends "portal/base_portal.html" %}
 
-{% block title %}Account settings — LexImmigrate<script>
-  // Password tab: tick each rule as it's met.
-  (function () {
-    var input = document.getElementById('id_new_password1'), list = document.getElementById('pwRules');
-    if (!input || !list) return;
-    var tests = {len: /.{8,}/, upper: /[A-Z]/, lower: /[a-z]/, num: /\d/, special: /[^A-Za-z0-9]/};
-    input.addEventListener('input', function () {
-      list.querySelectorAll('li').forEach(function (li) { li.classList.toggle('ok', tests[li.dataset.rule].test(input.value)); });
-    });
-  })();
-  (function () {
-    var dialog = document.getElementById('pwDialog');
-    if (!dialog) return;
-    var form = dialog.closest('form');
-    var email = document.getElementById('id_email');
-    var hidden = document.getElementById('id_current_password');
-    var input = document.getElementById('pwInput');
-    function open() { if (dialog.showModal) { dialog.showModal(); input.focus(); } }
-    form.addEventListener('submit', function (e) {
-      var changed = email.value.trim().toLowerCase() !== dialog.dataset.original.toLowerCase();
-      if (changed && !hidden.value) { e.preventDefault(); open(); }
-    });
-    document.getElementById('pwOk').addEventListener('click', function () {
-      if (!input.value) { input.focus(); return; }
-      hidden.value = input.value; dialog.close(); form.submit();
-    });
-    input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('pwOk').click(); }
-    });
-    document.getElementById('pwCancel').addEventListener('click', function () { dialog.close(); });
-    if (dialog.dataset.open) open();
-  })();
-</script>
-{% endblock %}
+{% block title %}Account settings — LexImmigrate{% endblock %}
 
 {% block portal %}
   <span class="eyebrow">Account</span>
@@ -132,7 +99,7 @@
           <span>{{ row.case.package.tier.name }} · started {{ row.case.created_at|date:"F j, Y" }} · {{ row.case.get_status_display }}</span></div>
         <div class="acct-actions">
           <a href="{% url 'portal:switch_case' row.case.id %}" class="btn btn-ghost btn-sm">Open</a>
-          {% if row.can_upgrade %}<a href="{% url 'portal:switch_case' row.case.id %}?next=upgrade" class="btn btn-ghost btn-sm">Upgrade my package</a>{% endif %}
+          {% if row.can_upgrade %}<a href="{% url 'portal:switch_case' row.case.id %}?next=upgrade&from=packages" class="btn btn-ghost btn-sm">Upgrade my package</a>{% endif %}
         </div>
       </li>
       {% endfor %}

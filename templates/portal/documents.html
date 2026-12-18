@@ -47,7 +47,7 @@
     <div class="doc-cat" style="margin-bottom:30px">
       {% for doc in from_firm %}
         <div class="doc-row s-approved">
-          <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
+          <a class="doc-name" href="{{ doc.download_url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
           <span class="doc-status">{{ doc.category.name }} · added {{ doc.uploaded_at|date:"M j" }}</span>
         </div>
       {% endfor %}

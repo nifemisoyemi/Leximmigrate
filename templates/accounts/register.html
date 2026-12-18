@@ -18,11 +18,28 @@
           <small>You'll use this to log in.</small></div>
         <div class="field"><label for="id_phone">Phone</label>{{ form.phone }}{{ form.phone.errors }}</div>
         <div class="field"><label for="id_password1">Password</label>{{ form.password1 }}{{ form.password1.errors }}
-          <small>At least 8 characters, with an uppercase letter, a lowercase letter, a number, and a special character.</small></div>
+          <ul class="pw-rules" id="pwRules">
+            <li data-rule="len">At least 8 characters</li>
+            <li data-rule="upper">An uppercase letter (A–Z)</li>
+            <li data-rule="lower">A lowercase letter (a–z)</li>
+            <li data-rule="num">A number (0–9)</li>
+            <li data-rule="special">A special character, like ! ? # or @</li>
+          </ul></div>
         <div class="field"><label for="id_password2">Confirm password</label>{{ form.password2 }}{{ form.password2.errors }}</div>
         <button type="submit" class="btn btn-primary btn-lg" style="width:100%;justify-content:center">Create account &amp; continue</button>
       </form>
     </div>
   </div>
 </section>
+<script>
+  // Tick each password rule as it's met (same as Account settings → Password).
+  (function () {
+    var input = document.getElementById('id_password1'), list = document.getElementById('pwRules');
+    if (!input || !list) return;
+    var tests = {len: /.{8,}/, upper: /[A-Z]/, lower: /[a-z]/, num: /\d/, special: /[^A-Za-z0-9]/};
+    input.addEventListener('input', function () {
+      list.querySelectorAll('li').forEach(function (li) { li.classList.toggle('ok', tests[li.dataset.rule].test(input.value)); });
+    });
+  })();
+</script>
 {% endblock %}

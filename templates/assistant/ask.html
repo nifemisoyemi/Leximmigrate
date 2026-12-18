@@ -1,4 +1,5 @@
 {% extends "portal/base_portal.html" %}
+{% load assistant_text %}
 
 {% block title %}Ask a question — LexImmigrate{% endblock %}
 
@@ -11,7 +12,7 @@
     <div class="chat">
       {% for e in exchanges %}
         <div class="chat-q">{{ e.question }}</div>
-        <div class="chat-row"><span class="chat-av" aria-hidden="true">LX</span><div class="chat-a">{{ e.answer|linebreaksbr }}</div></div>
+        <div class="chat-row"><span class="chat-av" aria-hidden="true">LX</span><div class="chat-a">{{ e.answer|assistant_text }}</div></div>
         {% if forloop.last %}
         <div class="chat-handoff"><span>Need a person instead? Our team replies within 1 to 3 business days.</span>
           <a href="{% url 'portal:help_message' %}?q={{ e.question|urlencode }}">Send this to our team →</a></div>

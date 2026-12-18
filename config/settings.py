@@ -92,7 +92,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.middleware.security.SecurityMiddleware",
+    "config.security.SecurityHeadersMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -115,6 +115,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "portal.context_processors.packet_status",
+                "portal.context_processors.back_link",
             ],
         },
     },
@@ -126,6 +127,58 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Parses DATABASE_URL from the environment (e.g. postgres://user:pass@host:port/db).
 DATABASES = {
     "default": env.db("DATABASE_URL"),
+}
+
+# --- Security --------------------------------------------------------------
+# The staff admin lives at an address that isn't guessable. Set ADMIN_URL in
+# .env on each server, e.g. ADMIN_URL=office-7f3k2/ (must end with "/").
+ADMIN_URL = env("ADMIN_URL", default="admin/")
+
+# Shared counters for rate limits (see config/security.py). Needs a one-time
+# `python manage.py createcachetable` on each server.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "lex_cache",
+    }
+}
+
+# Sessions: you're signed out after 4 hours without activity, and the cookie
+# can't be read by scripts or sent from other sites.
+SESSION_COOKIE_AGE = 60 * 60 * 4
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+# Upload and form size limits (documents are capped at 15 MB in the portal).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 2000
+
+# Set CSP_REPORT_ONLY=True only to debug a blocked resource; the browser then
+# reports problems instead of blocking.
+CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+
+# Errors on the server are logged (journalctl -u leximmigrate) and emailed
+# to ADMINS. Set ERROR_EMAIL in .env to the developer's address.
+ADMINS = [("LexImmigrate", e) for e in env.list("ERROR_EMAIL", default=[])]
+SERVER_EMAIL = "LexImmigrate errors <info@leximmigrate.com>"
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+        "mail_admins": {"class": "django.utils.log.AdminEmailHandler", "level": "ERROR",
+                        "include_html": False},
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django.request": {"handlers": ["console", "mail_admins"], "level": "ERROR", "propagate": False},
+        "django.security": {"handlers": ["console", "mail_admins"], "level": "WARNING", "propagate": False},
+    },
 }
 
 # --- Custom user model ---------------------------------------------------
@@ -165,7 +218,11 @@ if len(sys.argv) > 1 and sys.argv[1] == "test":
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     }
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"      # local only; DO Spaces takes over in Milestone 2
+MEDIA_ROOT = BASE_DIR / "media"      # private: never served directly (see cases/files.py)
+# In production nginx sends documents after Django has checked permission:
+# Django replies with X-Accel-Redirect pointing into this internal location.
+PROTECTED_MEDIA_X_ACCEL = env.bool("PROTECTED_MEDIA_X_ACCEL", default=False)
+PROTECTED_MEDIA_INTERNAL_URL = "/protected-media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -193,7 +250,13 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+    SECURE_HSTS_SECONDS = env.int("HSTS_SECONDS", default=60 * 60 * 24 * 30)  # raise to 31536000 after launch
     SECURE_HSTS_INCLUDE_SUBDOMAINS = False
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
+    # Refuse to start with a weak or missing secret key in production.
+    if (len(SECRET_KEY) < 40 or SECRET_KEY.startswith("django-insecure")) and not (len(sys.argv) > 1 and sys.argv[1] == "test"):
+        raise RuntimeError("SECRET_KEY is too weak for a server. Generate a new one (see DEPLOY_STAGING.md).")
+    # Documents are handed to nginx after the permission check (cases/files.py).
+    if not (len(sys.argv) > 1 and sys.argv[1] == "test"):
+        PROTECTED_MEDIA_X_ACCEL = env.bool("PROTECTED_MEDIA_X_ACCEL", default=True)

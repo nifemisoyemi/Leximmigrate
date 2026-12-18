@@ -41,7 +41,7 @@
     <div class="step-card mt-usedup">
       <p><strong>You've booked all the meetings your package includes.</strong></p>
       <p>To change a time, use "Reschedule or cancel" above.</p>
-      <p>Need more time with your attorney? {% if can_upgrade %}<a href="{% url 'portal:upgrade' %}">Upgrade your package</a> to get more meetings, or <a href="{% url 'portal:help_message' %}">send us a message</a>.{% else %}<a href="{% url 'portal:help_message' %}">Send us a message</a> and we'll help.{% endif %}</p>
+      <p>Need more time with your attorney? {% if can_upgrade %}<a href="{% url 'portal:upgrade' %}?from=appointments">Upgrade your package</a> to get more meetings, or <a href="{% url 'portal:help_message' %}?from=appointments">send us a message</a>.{% else %}<a href="{% url 'portal:help_message' %}?from=appointments">Send us a message</a> and we'll help.{% endif %}</p>
     </div>
     {% else %}
     <h2 class="study-h2" style="margin-top:26px">{% if mt.used %}Book another meeting{% else %}Pick a time{% endif %}</h2>

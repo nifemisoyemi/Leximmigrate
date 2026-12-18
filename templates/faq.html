@@ -3,94 +3,145 @@
 {% block title %}FAQs — LexImmigrate{% endblock %}
 
 {% block content %}
-<section class="legal faq">
-  <div class="wrap legal-wrap">
-
+<section class="lg-head faq-head">
+  <div class="wrap">
     <span class="eyebrow">FAQs</span>
-    <h1>Frequently Asked Questions</h1>
-    <p class="legal-intro">Still wondering about something? Start the free eligibility check — or reach out and someone will get back to you.</p>
-
-    <h2>About LexImmigrate</h2>
-
-    <details class="faq-item">
-      <summary>What is LexImmigrate?</summary>
-      <p>LexImmigrate is a service that puts you in control of your U.S. citizenship application. It isn't a law firm by itself, and it isn't a forms website either — it's a guided platform backed by licensed immigration lawyers, where you decide how much attorney time you want, from doing it yourself to having an attorney handle everything.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>How does it work?</summary>
-      <p>Three steps. First, check your eligibility — a few plain-language questions, free, about two minutes. Second, see where you stand and which package we recommend for your situation. Third, choose your package, create your account, and start your guided process — with as much or as little attorney support as you want.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Is the eligibility check legal advice?</summary>
-      <p>No — think of it like checking the government's own requirements, just in plain language. It tells you whether you likely meet the criteria for naturalization. Legal advice about your specific situation comes from the licensed attorney time included in every package.</p>
-    </details>
-
-    <h2>Packages &amp; pricing</h2>
-
-    <details class="faq-item">
-      <summary>What do I get with each package?</summary>
-      <p>Every package includes the step-by-step naturalization guide, the latest official forms, and your document checklist. From there, you choose how much lawyer you want. <strong>DIY</strong>: you prepare and file everything yourself, with our guide showing you exactly what the government expects. <strong>Attorney Review</strong>: before you file, a licensed immigration attorney reviews your complete application and evidence, and you meet one-on-one to go over it. <strong>Enhanced</strong>: everything in Attorney Review, plus full preparation for your USCIS interview and a second attorney meeting. <strong>Full Service</strong>: your attorney prepares, files, and represents you from start to finish, including standing with you at your USCIS interview.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Which package is right for me?</summary>
-      <p>The eligibility check recommends one based on your situation. But you're free to choose any package you want. And if you're not sure, don't guess: tell us, and someone will get in touch to talk it through before you buy. Packages are non-refundable, so we'd rather you choose with confidence than choose fast.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>What happens if my package doesn't fit my needs?</summary>
-      <p>Packages are one-time purchases and non-refundable — so the right move is to make sure before you buy. The free eligibility check points you to the right level, and if you're on the fence, someone will talk it through with you first. If your needs grow partway through — say you started DIY and decide you want an attorney to review everything after all — you can purchase additional support separately at any time.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Why one flat price instead of hourly billing?</summary>
-      <p>Traditional legal help usually means a retainer up front and bills by the hour — and no way to know what the total will be. LexImmigrate is flat-fee: one price, known before you start, no surprise invoices. You choose the level of help; the price doesn't move.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Are packages refundable?</summary>
-      <p>No — all packages are one-time purchases and non-refundable. That's exactly why the eligibility check is free, why we recommend a package instead of guessing, and why you're able to consult with someone before you buy if you're unsure.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Does the price include government filing fees?</summary>
-      <p>No. The government charges its own filing fees, which you pay directly to USCIS — no provider can include or control them. Your guided process shows you the current official fees and exactly when and how to pay them, so there are no surprises.</p>
-    </details>
-
-    <h2>Good to know</h2>
-
-    <details class="faq-item">
-      <summary>Is it true that having an attorney will help my case?</summary>
-      <p>Good representation helps — it limits your exposure to mistakes, missed evidence, and avoidable delays. But the decision is made by the government, not by any attorney. That's exactly why LexImmigrate works the way it does — the platform is designed around your needs, so you get the level of attorney involvement that fits your case.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Do you guarantee my application will be approved?</summary>
-      <p>No — and you should be cautious of anyone who does. Only the government decides applications. What we promise is a clear process, complete and well-prepared paperwork, and the attorney support you chose.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>How long does the process take?</summary>
-      <p>That's up to the government — processing times vary by field office and can run from several months to over a year. What you control is submitting a complete, well-documented application the first time, which avoids the delays that are avoidable. That's what the guided process is built for.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>Can I use LexImmigrate from anywhere?</summary>
-      <p>Yes. U.S. immigration is federal, so it works the same no matter which state you live in. The whole process happens online, on your schedule.</p>
-    </details>
-
-    <details class="faq-item">
-      <summary>¿Hablan español?</summary>
-      <p>Sí. Nuestro equipo también atiende a clientes en español.</p>
-    </details>
-
-    <div class="faq-cta">
-      <p>Still wondering where you stand?</p>
-      <a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start here</a>
-    </div>
-
+    <h1>Questions, answered plainly</h1>
+    <p class="faq-sub">How LexImmigrate works, what each package includes, and what to expect. Can't find it? Write to us and a real person will answer.</p>
+    <label class="faq-search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="faqSearch" placeholder="Search the questions, e.g. refund, DACA, meeting" aria-label="Search the questions">
+    </label>
   </div>
 </section>
+
+<section class="lg-body">
+  <div class="wrap lg-grid">
+    <nav class="lg-toc" aria-label="Topics">
+      <b>Topics</b>
+      <ol id="faqToc">
+        <li><a href="#about">About LexImmigrate</a></li>
+        <li><a href="#packages">Services and packages</a></li>
+        <li><a href="#pricing">Prices and payment</a></li>
+        <li><a href="#portal">Your case and the portal</a></li>
+        <li><a href="#attorney">Help from an attorney</a></li>
+        <li><a href="#trust">Privacy and good to know</a></li>
+      </ol>
+      <div class="lg-other"><span>Legal</span><a href="{% url 'legal_terms' %}">Terms of Service</a><a href="{% url 'legal_privacy' %}">Privacy Policy</a><a href="{% url 'legal_notice' %}">Attorney–Client Notice</a></div>
+    </nav>
+
+    <div class="faq-list" id="faqList">
+      <p class="faq-none" id="faqNone" hidden>No questions match that search. Try another word, or <a href="mailto:info@leximmigrate.com">email us</a>.</p>
+
+      <div class="faq-group" id="about">
+        <h2>About LexImmigrate</h2>
+        <details class="faq-q"><summary>What is LexImmigrate?</summary>
+          <div><p>An online service from <strong>YSL Immigration Lawyers</strong>, the Texas immigration law firm founded by attorney Yohana Saucedo. It walks you through a U.S. immigration application one step at a time, in plain language, and lets you choose how much help you want from a licensed attorney: from doing it yourself with a clear guide, to having an attorney prepare and file it for you.</p></div></details>
+        <details class="faq-q"><summary>Is this a law firm or a forms website?</summary>
+          <div><p>A law firm. LexImmigrate is built and run by YSL Immigration Lawyers, so the attorneys who review documents and meet with clients are licensed immigration attorneys at the firm. It is not a government website and is not connected to USCIS.</p></div></details>
+        <details class="faq-q"><summary>How does it work?</summary>
+          <div><ol><li><strong>Pick your service</strong> and answer a few plain-language questions. It's free and takes about two minutes.</li><li><strong>See your options.</strong> We show where you stand and the package we recommend.</li><li><strong>Follow your steps.</strong> Create your account, and your portal guides you through everything in order.</li></ol></div></details>
+        <details class="faq-q"><summary>Is the eligibility check legal advice?</summary>
+          <div><p>No. It compares your answers with the government's published requirements and gives you an estimate, like reading the official rules in plain language. Advice about your own situation comes from an attorney, through the attorney time in your package. Taking the check doesn't make you a client of the firm.</p></div></details>
+        <details class="faq-q"><summary>Can I use it from anywhere in the U.S.?</summary>
+          <div><p>Yes. Immigration law is federal, so it works the same in every state, and everything happens online. The firm also has offices in Austin and Laredo, Texas.</p></div></details>
+        <details class="faq-q"><summary>¿Hablan español?</summary>
+          <div><p>Sí. Nuestro equipo atiende a clientes en español y en inglés.</p></div></details>
+      </div>
+
+      <div class="faq-group" id="packages">
+        <h2>Services and packages</h2>
+        <details class="faq-q"><summary>Which services can I get help with?</summary>
+          <div><ul><li><strong>U.S. Citizenship</strong> (Form N-400)</li><li><strong>Green Card Renewal or Replacement</strong> (Form I-90)</li><li><strong>DACA Renewal</strong></li><li><strong>Work Permit</strong> (Form I-765)</li><li><strong>Immigration Records Request</strong> (FOIA)</li></ul><p>Each one has its own page with who it's for, how it works and what it costs: <a href="{% url 'applications' %}">see all services</a>.</p></div></details>
+        <details class="faq-q"><summary>What's the difference between the packages?</summary>
+          <div><p>Every package includes the step-by-step guide, the official forms explained in plain English, and a document checklist built for your situation. Then you choose how much attorney help you want:</p>
+          <ul><li><strong>DIY:</strong> you prepare and file everything yourself, with the guide showing you exactly what the government expects.</li>
+          <li><strong>Attorney Review:</strong> a licensed attorney reviews your forms and documents before you file, and you meet one-on-one.</li>
+          <li><strong>Enhanced</strong> (U.S. Citizenship): everything in Attorney Review, plus full preparation for your interview and a second meeting.</li>
+          <li><strong>Full Service:</strong> your attorney prepares and files it for you. For citizenship, your attorney also goes to the interview with you.</li>
+          <li><strong>Flat Fee</strong> (Records Request): we send your records requests for you and deliver the records to your portal.</li></ul>
+          <p>Not every service has every package. Each service page shows exactly what its packages include.</p></div></details>
+        <details class="faq-q"><summary>Which package is right for me?</summary>
+          <div><p>The eligibility check recommends one based on your answers, but the choice is always yours. If you're unsure, choose <strong>Have someone contact me</strong> on the packages page and a member of our team will help you decide before you buy.</p></div></details>
+        <details class="faq-q"><summary>Can I upgrade later?</summary>
+          <div><p>Yes. If you start with DIY and decide you want an attorney to review everything, open <strong>Account settings → Services and payments</strong> and choose <strong>Upgrade my package</strong>. You only pay the difference.</p></div></details>
+        <details class="faq-q"><summary>Can I get help with more than one service?</summary>
+          <div><p>Yes. Add another service from Account settings. Each service has its own steps and documents, and you can switch between them from the menu.</p></div></details>
+      </div>
+
+      <div class="faq-group" id="pricing">
+        <h2>Prices and payment</h2>
+        <details class="faq-q"><summary>How much does it cost?</summary>
+          <div><p>Each package has one flat price, shown before you pay. Prices depend on the service and package; see them on each <a href="{% url 'applications' %}">service page</a>. There are no hourly bills or surprise invoices.</p></div></details>
+        <details class="faq-q"><summary>Does the price include government filing fees?</summary>
+          <div><p>No. USCIS and other agencies charge their own fees, which you pay to them directly. Your steps show the current official fee and exactly when and how to pay it.</p></div></details>
+        <details class="faq-q"><summary>Are packages refundable?</summary>
+          <div><p>Packages are one-time purchases and generally non-refundable, which is why the eligibility check is free and why you can talk to us before you buy. See the <a href="{% url 'legal_terms' %}">Terms of Service</a> for details.</p></div></details>
+        <details class="faq-q"><summary>How do I pay, and is it secure?</summary>
+          <div><p>By card, through Stripe, one of the most widely used payment companies. Your card number goes to Stripe, never to us. Receipts are always available in Account settings.</p></div></details>
+      </div>
+
+      <div class="faq-group" id="portal">
+        <h2>Your case and the portal</h2>
+        <details class="faq-q"><summary>What happens after I buy?</summary>
+          <div><p>You create your account and land in your portal. <strong>My Case</strong> shows your steps in order. You fill out your forms, upload your documents, and the portal tells you what's next. With attorney packages, your attorney reviews everything before anything is filed.</p></div></details>
+        <details class="faq-q"><summary>How do I upload documents?</summary>
+          <div><p>Open the step that asks for them, or go to <strong>My Documents</strong>. Each item on your checklist has its own upload button. A clear photo from your phone or a PDF scan works.</p></div></details>
+        <details class="faq-q"><summary>How long does the whole process take?</summary>
+          <div><p>That depends on the government. Processing times vary by service and office, from a few months to more than a year. What you control is filing a complete, well-prepared application the first time, which avoids the delays that can be avoided.</p></div></details>
+        <details class="faq-q"><summary>What is the "Ask a question" button?</summary>
+          <div><p>An automated assistant that answers questions about the portal and your steps, like "What do I do next?" or "Which documents am I missing?" It is not an attorney and doesn't give legal advice. For anything about your own situation, write to our team or use your attorney time.</p></div></details>
+        <details class="faq-q"><summary>How do I reach a real person?</summary>
+          <div><p>Open <strong>Get Help → Message our team</strong>, or <strong>Write to our team</strong> in Messages. A real person replies within 1 to 3 business days, by email and in Messages. For anything urgent, call (888) 499-7053.</p></div></details>
+      </div>
+
+      <div class="faq-group" id="attorney">
+        <h2>Help from an attorney</h2>
+        <details class="faq-q"><summary>How do attorney meetings work?</summary>
+          <div><p>If your package includes meetings, book them under <strong>Appointments</strong> in your portal. You'll see how many you have left. Meetings are one-on-one with a licensed immigration attorney and cover your own case.</p></div></details>
+        <details class="faq-q"><summary>Does having an attorney help my case?</summary>
+          <div><p>Good representation limits mistakes, missing evidence and avoidable delays. The decision is still made by the government, not by any attorney. That's why LexImmigrate lets you choose the level of attorney help that fits your case.</p></div></details>
+        <details class="faq-q"><summary>When do I become a client of the firm?</summary>
+          <div><p>When you buy a package and the firm accepts your case. Browsing the site or taking the eligibility check doesn't make you a client. The <a href="{% url 'legal_notice' %}">Attorney–Client Notice</a> explains this in full.</p></div></details>
+      </div>
+
+      <div class="faq-group" id="trust">
+        <h2>Privacy and good to know</h2>
+        <details class="faq-q"><summary>Is my information safe?</summary>
+          <div><p>Protecting client information is a professional duty for a law firm. Your connection is encrypted, your documents are only for you and the team working on your case, and we never sell your information or use it for advertising. The <a href="{% url 'legal_privacy' %}">Privacy Policy</a> lists every company that helps us run the site.</p></div></details>
+        <details class="faq-q"><summary>Do you guarantee my application will be approved?</summary>
+          <div><p>No, and be careful with anyone who does. Only the government decides applications. We promise a clear process, complete and well-prepared paperwork, and the attorney support you chose.</p></div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="final faq-final">
+  <div class="wrap">
+    <h2>Still wondering where you stand?</h2>
+    <p>The eligibility check is free and takes about two minutes.</p>
+    <div class="faq-final-cta"><a href="{% url 'quiz:start' %}" class="btn btn-primary btn-lg">Start here</a><a href="mailto:info@leximmigrate.com" class="btn btn-ghost btn-lg">Email our team</a></div>
+  </div>
+</section>
+
+<script>
+  // Filter questions as you type; open the matches.
+  (function () {
+    var box = document.getElementById('faqSearch'), none = document.getElementById('faqNone');
+    var groups = document.querySelectorAll('.faq-group');
+    box.addEventListener('input', function () {
+      var q = box.value.trim().toLowerCase(), any = false;
+      groups.forEach(function (g) {
+        var shown = 0;
+        g.querySelectorAll('.faq-q').forEach(function (d) {
+          var hit = !q || d.textContent.toLowerCase().indexOf(q) !== -1;
+          d.hidden = !hit; if (hit) shown++;
+          d.open = !!q && hit;
+        });
+        g.hidden = shown === 0; if (shown) any = true;
+      });
+      none.hidden = any;
+    });
+  })();
+</script>
 {% endblock %}

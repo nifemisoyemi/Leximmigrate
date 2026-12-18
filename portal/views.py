@@ -40,7 +40,10 @@ def switch_case(request, case_id):
     case = get_object_or_404(client_cases(request.user), id=case_id)
     set_current_case(request, case)
     if request.GET.get("next") == "upgrade":
-        return redirect("portal:upgrade")
+        from django.urls import reverse
+        from portal.context_processors import BACK_PLACES
+        back = request.GET.get("from", "")
+        return redirect(reverse("portal:upgrade") + (f"?from={back}" if back in BACK_PLACES else ""))
     return redirect("portal:dashboard")
 
 
@@ -330,8 +333,8 @@ def documents(request):
             else:
                 Document.objects.create(
                     case=case, category=category, file=upload,
-                    original_filename=upload.name,
-                    content_type=upload.content_type or "",
+                    original_filename=upload.name[:255],
+                    content_type=_real_type(upload),
                     size_bytes=upload.size,
                 )
                 messages.success(request, f"Uploaded to “{category.name}”.")
@@ -421,7 +424,18 @@ def _validate_upload(category, upload, toggled_ids):
         return "Please upload a PDF, JPG, or PNG file."
     if upload.size > MAX_UPLOAD_BYTES:
         return "That file is larger than 15 MB — please compress or rescan it."
+    # Check what the file really is, not just its name: a renamed web page or
+    # program must never be stored as a "PDF".
+    from cases.files import sniff
+    if sniff(upload) is None:
+        return "That file doesn't look like a real PDF, JPG, or PNG. Please export or scan it again."
     return ""
+
+
+def _real_type(upload):
+    from cases.files import sniff
+    found = sniff(upload)
+    return found[1] if found else ""
 
 
 def _checklist_ready(case, all_categories, toggled_ids):
@@ -498,8 +512,8 @@ def application(request):
             else:
                 Document.objects.create(
                     case=case, category=category, file=upload,
-                    original_filename=upload.name,
-                    content_type=upload.content_type or "", size_bytes=upload.size,
+                    original_filename=upload.name[:255],
+                    content_type=_real_type(upload), size_bytes=upload.size,
                 )
                 messages.success(request, f"Uploaded to “{category.name}”.")
             return redirect(f"{reverse('portal:application')}#cat-{request.POST.get('category_id', '')}")
@@ -775,7 +789,7 @@ def messages_inbox(request):
     if not case:
         return redirect("accounts:home")
 
-    inbox = list(case.messages.all())
+    inbox = list(case.messages.prefetch_related("replies_to"))
     unread_ids = [m.id for m in inbox if m.read_at is None]
     if unread_ids:
         case.messages.filter(id__in=unread_ids).update(read_at=timezone.now())
@@ -811,7 +825,13 @@ def help_center(request):
         "case": case,
         "active": "help",
         "assistant_on": getattr(settings, "ASSISTANT_MODE", "off") == "clients",
+        "past_questions": _past_questions(request.user, case),
     })
+
+
+def _past_questions(user, case):
+    from assistant.models import Exchange
+    return Exchange.objects.filter(user=user, case=case, by_staff=False).count()
 
 
 def _help_topics():
@@ -851,7 +871,8 @@ def help_message(request):
             notify_firm_help_request(case, request.user, message)
             messages.success(request, "Your message is sent. Someone from our team will reply "
                                       "within 1 to 3 business days, by email and in Messages.")
-            return redirect("portal:help_message")
+            from django.urls import reverse
+            return redirect(reverse("portal:help_message") + _from_query(request))
 
     return render(request, "portal/help_message.html", {
         "case": case,
@@ -935,6 +956,13 @@ def _upgrade_offer(case):
             "more": len(options) - 1}
 
 
+def _from_query(request):
+    """Keeps ?from=<key> when sending someone back to the same page."""
+    from portal.context_processors import BACK_PLACES
+    key = request.GET.get("from", "")
+    return f"?from={key}" if key in BACK_PLACES else ""
+
+
 @login_required
 def upgrade(request):
     """Shows the higher packages for this client's service and what each one
@@ -983,7 +1011,7 @@ def upgrade(request):
                 metadata={"payment_id": str(payment.id), "upgrade": "yes"},
                 success_url=request.build_absolute_uri(reverse("portal:upgrade_done"))
                             + "?session_id={CHECKOUT_SESSION_ID}",
-                cancel_url=request.build_absolute_uri(reverse("portal:upgrade")),
+                cancel_url=request.build_absolute_uri(reverse("portal:upgrade") + _from_query(request)),
             )
             payment.stripe_checkout_session_id = session.id
             payment.save(update_fields=["stripe_checkout_session_id"])

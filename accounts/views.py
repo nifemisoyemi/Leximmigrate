@@ -25,8 +25,11 @@ def register(request):
     lead = Lead.objects.filter(id=request.session.get(LEAD_KEY)).first()
 
     if request.method == "POST":
+        from config.security import client_ip, throttle
         form = RegistrationForm(request.POST)
-        if form.is_valid():
+        if not throttle("register-ip", client_ip(request), 10, 3600):
+            form.add_error(None, "Too many accounts were created from this connection. Please try again in an hour.")
+        elif form.is_valid():
             user = form.save()
             _convert_lead(request, user)
             login(request, user)          # sessions survive login via cycle, keys kept

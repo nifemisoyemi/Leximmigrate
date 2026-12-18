@@ -7,7 +7,10 @@
   <div class="wrap">
     {% if messages %}
       {% for message in messages %}
-        <div class="checkout-banner">{{ message }}</div>
+        <div class="sent-banner" role="status">
+          <span class="sent-ico" aria-hidden="true">✓</span>
+          <div><b>{% if message.level_tag == "success" %}Request sent{% else %}Good to know{% endif %}</b><p>{{ message }}</p></div>
+        </div>
       {% endfor %}
     {% endif %}
 

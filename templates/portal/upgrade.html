@@ -3,7 +3,8 @@
 {% block title %}Upgrade your package — LexImmigrate{% endblock %}
 
 {% block portal %}
-  <a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>
+  {% if back %}<a href="{{ back.url }}" class="portal-back">← {{ back.label }}</a>
+  {% else %}<a href="{% url 'portal:dashboard' %}" class="portal-back">← Back to your case</a>{% endif %}
   <span class="eyebrow">Upgrade</span>
   <h1 class="app-h1">Want more help? Upgrade your package</h1>
   <p class="app-sub">You have <strong>{{ case.package.tier.name }}</strong> now. You only pay the difference, and everything you have already done stays in place.</p>

@@ -20,7 +20,7 @@
     <div><span class="nc-label">Enhanced and Full Service</span>
     <h3>Study program: flashcards and practice tests</h3>
     <p>Learn all the civics questions and take practice tests that work like the real one. Included with the Enhanced and Full Service packages.</p></div>
-    {% if can_upgrade %}<a href="{% url 'portal:upgrade' %}" class="btn btn-ghost">See upgrade options</a>{% endif %}
+    {% if can_upgrade %}<a href="{% url 'portal:upgrade' %}?from=resources" class="btn btn-ghost">See upgrade options</a>{% endif %}
   </div>
   {% endif %}
 
@@ -72,11 +72,9 @@
     </a>
   </div>
 
+  {% if has_coaching %}
   <div class="step-note" style="margin-top:26px">
-    {% if has_coaching %}
-      These are the official materials. Your study program above turns them into flashcards and practice tests.
-    {% else %}
-      These official materials are free for everyone to use.
-    {% endif %}
+    These are the official materials. Your study program above turns them into flashcards and practice tests.
   </div>
+  {% endif %}
 {% endblock %}

@@ -89,7 +89,19 @@
       if (card.changes) note = (note ? note + ' ' : '') + 'This answer can change, so check it again before your interview.';
       document.getElementById('flashNote').textContent = note;
       document.getElementById('deckPrev').disabled = at === 0;
+      list.classList.toggle('cols', card.answers.length > 5);
+      fitFaces();
     }
+    // Shrink a card's text until it fits above the hint bar, so a card never scrolls.
+    function fitFaces() {
+      Array.prototype.forEach.call(flash.querySelectorAll('.flash-face'), function (face) {
+        var f = 1; face.style.setProperty('--fit', f);
+        while (face.scrollHeight > face.clientHeight + 1 && f > 0.5) {
+          f -= 0.05; face.style.setProperty('--fit', f.toFixed(2));
+        }
+      });
+    }
+    window.addEventListener('resize', fitFaces);
     // Slide the old card out and the new one in (forward = to the left).
     function go(step) {
       var next = at + step;

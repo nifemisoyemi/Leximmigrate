@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% comment %}
+  Shared layout for the legal pages: a header band with a short "in plain
+  words" summary, then the text on the right and a contents list on the left
+  that stays in view while you read (the same two-column style as the
+  application pages). The contents list is built from the page's h2 headings.
+{% endcomment %}
+
+{% block content %}
+<section class="lg-head">
+  <div class="wrap">
+    <span class="eyebrow">Legal</span>
+    <h1>{% block legal_title %}{% endblock %}</h1>
+    <p class="lg-meta">{% block legal_meta %}Last updated: [DATE, set when Ms. Saucedo approves]{% endblock %}</p>
+    {# REMOVE this banner once Ms. Saucedo approves the final text #}
+    <div class="lg-draft">Draft for attorney review. This text is not final until it is approved.</div>
+    <div class="lg-summary">{% block legal_summary %}{% endblock %}</div>
+  </div>
+</section>
+
+<section class="lg-body">
+  <div class="wrap lg-grid">
+    <nav class="lg-toc" aria-label="On this page">
+      <b>On this page</b>
+      <ol id="lgToc"></ol>
+      <div class="lg-other">
+        <span>Other legal pages</span>
+        {% if request.resolver_match.url_name != "legal_terms" %}<a href="{% url 'legal_terms' %}">Terms of Service</a>{% endif %}
+        {% if request.resolver_match.url_name != "legal_privacy" %}<a href="{% url 'legal_privacy' %}">Privacy Policy</a>{% endif %}
+        {% if request.resolver_match.url_name != "legal_notice" %}<a href="{% url 'legal_notice' %}">Attorney–Client Notice</a>{% endif %}
+        <a href="{% url 'faq' %}">FAQs</a>
+      </div>
+    </nav>
+    <article class="lg-text" id="lgText">
+      {% block legal_body %}{% endblock %}
+      <div class="lg-contact">
+        <h3>Questions about this page?</h3>
+        <p>Email <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a> or call <a href="tel:+18884997053">(888) 499-7053</a>.</p>
+        <p class="lg-addr">YSL Immigration Lawyers · 4100 Duval Rd, Ste 4-207, Austin, TX 78759 · 201 W Hillside Rd, Ste 18, Laredo, TX 78041</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<script>
+  // Number the sections, give each an anchor, and list them in "On this page".
+  (function () {
+    var toc = document.getElementById('lgToc');
+    document.querySelectorAll('#lgText > h2').forEach(function (h, i) {
+      var id = 's' + (i + 1);
+      h.id = id;
+      h.insertAdjacentHTML('afterbegin', '<span class="lg-n">' + (i + 1) + '</span>');
+      var li = document.createElement('li'), a = document.createElement('a');
+      a.href = '#' + id; a.textContent = h.textContent.replace(/^\d+/, '');
+      li.appendChild(a); toc.appendChild(li);
+    });
+    // Highlight the section being read.
+    if (!('IntersectionObserver' in window)) return;
+    var links = toc.querySelectorAll('a');
+    var watch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id); });
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    document.querySelectorAll('#lgText > h2').forEach(function (h) { watch.observe(h); });
+  })();
+</script>
+{% endblock %}

@@ -72,10 +72,10 @@
     var data = JSON.parse(document.getElementById('englishData').textContent);
     var pairs = data.pairs, speakTTS = 'speechSynthesis' in window;
 
-    // Pick the clearest English voice this device has: Samantha on a Mac or
-    // iPhone first, then other natural-sounding voices.
+    // Pick the clearest English voice this device has. "Natural" and
+    // "Google" voices sound much better than the default robotic one.
     var voice = null;
-    var PREFERRED = ['Samantha', 'Ava', 'Allison', 'Google US English', 'Natural', 'Aria', 'Jenny', 'Zira', 'Alex'];
+    var PREFERRED = ['Natural', 'Google US English', 'Samantha', 'Ava', 'Allison', 'Aria', 'Jenny', 'Zira', 'Alex'];
     function pickVoice() {
       var all = speakTTS ? window.speechSynthesis.getVoices().filter(function (v) { return /^en(-|_)US/i.test(v.lang); }) : [];
       for (var i = 0; i < PREFERRED.length && !voice; i++) {

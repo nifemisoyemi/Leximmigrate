@@ -20,7 +20,7 @@
     <div class="doc-cat">
       {% for doc in group.docs %}
         <div class="doc-row s-{{ doc.status }}">
-          <a class="doc-name" href="{{ doc.file.url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
+          <a class="doc-name" href="{{ doc.download_url }}" target="_blank" rel="noopener">{{ doc.original_filename }}</a>
           <span class="doc-status">{{ doc.get_status_display }}</span>
         </div>
       {% endfor %}

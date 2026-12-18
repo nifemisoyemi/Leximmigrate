@@ -1,4 +1,5 @@
 {% extends "staff/base_staff.html" %}
+{% load assistant_text %}
 
 {% block title %}AI assistant — Staff{% endblock %}
 
@@ -30,7 +31,7 @@
       <span class="doc-status">{% if e.is_good is None %}Not reviewed{% elif e.is_good %}Marked good{% else %}Marked not good{% endif %}</span>
     </div>
     <p class="staff-q">{{ e.question }}</p>
-    <p class="staff-a">{{ e.answer|linebreaksbr }}</p>
+    <p class="staff-a">{{ e.answer|assistant_text }}</p>
     <form method="post" class="staff-rate">{% csrf_token %}
       <input type="hidden" name="action" value="rate"><input type="hidden" name="exchange" value="{{ e.id }}">
       <button type="submit" name="good" value="yes" class="btn btn-ghost btn-sm">Good answer</button>

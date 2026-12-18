@@ -203,3 +203,52 @@ class PacketGuideTests(TestCase):
         response = self.client.get(reverse("portal:packet_guide"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "application/pdf")
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="lex-test-media-"))
+class PrivateDocumentTests(PacketGuideTests):
+    """Client documents are only reachable through the checked view."""
+
+    def test_owner_can_open_others_cannot(self):
+        case = self.make_case(self.diy)
+        doc = self.add_doc(case, order=1)
+        self.assertRegex(doc.file.name, r"^case_documents/\d+/[0-9a-f]{32}\.pdf$")
+        own = self.client.get(doc.download_url)
+        self.assertEqual(own.status_code, 200)
+        self.assertEqual(own["Cache-Control"], "private, no-store")
+        self.assertEqual(own["X-Content-Type-Options"], "nosniff")
+        self.client.logout()
+        self.assertEqual(self.client.get(doc.download_url).status_code, 302)   # to login
+        self.make_case(self.diy, email="other@example.com")
+        self.assertEqual(self.client.get(doc.download_url).status_code, 404)
+
+    def test_staff_can_open_any_document(self):
+        case = self.make_case(self.diy)
+        doc = self.add_doc(case, order=1)
+        staff = User.objects.create_user(username="s@example.com", email="s@example.com",
+                                         password="Str0ng!Pass", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(doc.download_url).status_code, 200)
+
+    def test_media_folder_is_not_served(self):
+        case = self.make_case(self.diy)
+        doc = self.add_doc(case, order=1)
+        self.assertEqual(self.client.get("/media/" + doc.file.name).status_code, 404)
+
+    @override_settings(PROTECTED_MEDIA_X_ACCEL=True)
+    def test_production_hands_the_file_to_nginx(self):
+        case = self.make_case(self.diy)
+        doc = self.add_doc(case, order=1)
+        resp = self.client.get(doc.download_url)
+        self.assertEqual(resp["X-Accel-Redirect"], "/protected-media/" + doc.file.name)
+
+    def test_a_renamed_non_pdf_is_refused(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from portal.views import _validate_upload
+        case = self.make_case(self.diy)
+        category = DocumentCategory.objects.filter(application_type=case.application_type,
+                                                   is_required=True).first()
+        fake = SimpleUploadedFile("passport.pdf", b"<html><script>alert(1)</script>", content_type="application/pdf")
+        self.assertIn("doesn't look like", _validate_upload(category, fake, set()))
+        real = SimpleUploadedFile("passport.pdf", b"%PDF-1.4 ok", content_type="application/pdf")
+        self.assertEqual(_validate_upload(category, real, set()), "")

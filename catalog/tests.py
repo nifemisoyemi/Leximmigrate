@@ -2458,3 +2458,109 @@ class Dec9EveningTests(NewServicesBase):
         self.client.post(reverse("portal:finish"), {"outcome": "approved"})
         case.refresh_from_db()
         self.assertEqual(case.outcome, "approved")
+
+
+class AssistantBackgroundTests(NewServicesBase):
+    def test_background_lists_booked_meetings_and_only_documents_that_apply(self):
+        from assistant.brain import background
+        from cases.models import AttorneyMeeting
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.REVIEW))
+        AttorneyMeeting.objects.create(case=case, acuity_id="m1",
+                                       starts_at=timezone.now() + timezone.timedelta(days=3))
+        text = background(case)
+        self.assertIn("ATTORNEY MEETINGS:", text)
+        self.assertIn("booked, coming up", text)
+        self.assertIn("DOCUMENTS STILL NEEDED", text)
+        optional = case.application_type.document_categories.filter(is_required=False, is_firm_provided=False) \
+            .exclude(id__in=case.applicable_categories.values("id")).first()
+        if optional:
+            self.assertNotIn(optional.name, text)
+
+    def test_bold_menu_names_are_shown_safely(self):
+        from assistant.templatetags.assistant_text import assistant_text
+        self.assertEqual(assistant_text("Open **Appointments**\n<b>x</b>"),
+                         "Open <strong>Appointments</strong><br>&lt;b&gt;x&lt;/b&gt;")
+
+    @override_settings(ASSISTANT_MODE="clients")
+    def test_help_page_links_back_to_past_questions(self):
+        from assistant.models import Exchange
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        Exchange.objects.create(user=case.client, case=case, question="Hi?", answer="Hello.")
+        resp = self.client.get(reverse("portal:help"))
+        self.assertContains(resp, "Go to chat →")
+        self.assertNotContains(resp, "past question")
+
+
+class NavigationAndRepliesTests(NewServicesBase):
+    def test_upgrade_from_account_goes_back_to_services_and_payments(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        page = self.client.get(reverse("portal:account") + "?tab=services")
+        self.assertContains(page, "?next=upgrade&from=packages")
+        hop = self.client.get(reverse("portal:switch_case", args=[case.id]) + "?next=upgrade&from=packages")
+        self.assertEqual(hop.url, reverse("portal:upgrade") + "?from=packages")
+        self.assertContains(self.client.get(hop.url), "Back to services and payments")
+
+    def test_an_unknown_from_value_is_ignored(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        hop = self.client.get(reverse("portal:switch_case", args=[case.id]) + "?next=upgrade&from=https://evil.example")
+        self.assertEqual(hop.url, reverse("portal:upgrade"))
+        self.assertContains(self.client.get(reverse("portal:upgrade") + "?from=https://evil.example"), "Back to your case")
+
+    def test_message_page_opened_from_messages_goes_back_there(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        self.assertContains(self.client.get(reverse("portal:help_message") + "?from=messages"), "Back to messages")
+        self.assertContains(self.client.get(reverse("portal:help_message")), "Back to help")
+
+    def test_a_reply_shows_as_a_reply_with_the_question(self):
+        case = self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        client_user = case.client
+        self.client.post(reverse("portal:help_message"), {"message": "When do I file?"})
+        staff = User.objects.create_superuser("boss2@example.com", "boss2@example.com", "Str0ng!Pass")
+        self.client.force_login(staff)
+        self.client.post(reverse("staff:case", args=[case.id]),
+                         {"action": "message", "subject": "Filing", "body": "Next week."})
+        self.client.force_login(client_user)
+        page = self.client.get(reverse("portal:messages"))
+        self.assertContains(page, "Reply to your message")
+        self.assertContains(page, "When do I file?")
+
+    def test_signup_shows_the_password_checklist(self):
+        self.client.logout()
+        session = self.client.session
+        session["checkout"] = {"package_id": Package.objects.filter(application_type=self.daca).first().id,
+                               "acknowledged": True}
+        session.save()
+        self.assertContains(self.client.get(reverse("accounts:register")), 'id="pwRules"')
+
+    def test_account_page_title_is_clean(self):
+        self.paid_case(Package.objects.get(application_type=self.daca, tier__level=Tier.Level.DIY))
+        self.assertContains(self.client.get(reverse("portal:account")), "<title>Account settings — LexImmigrate</title>", html=False)
+
+
+class LegalAndFaqPagesTests(TestCase):
+    def test_legal_pages_and_faq_render_with_contents_and_contact(self):
+        for name, title in [("legal_terms", "Terms of Service"), ("legal_privacy", "Privacy Policy"),
+                            ("legal_notice", "Attorney–Client Notice")]:
+            page = self.client.get(reverse(name))
+            self.assertContains(page, f"<h1>{title}</h1>", html=False)
+            self.assertContains(page, 'id="lgToc"')
+            self.assertContains(page, "info@leximmigrate.com")
+        faq = self.client.get(reverse("faq"))
+        self.assertContains(faq, 'id="faqSearch"')
+        self.assertContains(faq, "DACA Renewal")
+
+
+class EveryPortalPageNeedsLoginTests(TestCase):
+    """Guard against a page losing its login check (it happened once)."""
+
+    def test_portal_pages_redirect_anonymous_visitors_to_login(self):
+        from django.urls import get_resolver
+        names = ["portal:dashboard", "portal:documents", "portal:application", "portal:packet",
+                 "portal:packet_zip", "portal:packet_guide", "portal:my_forms", "portal:my_documents",
+                 "portal:forms", "portal:appointments", "portal:resources", "portal:messages",
+                 "portal:help", "portal:help_message", "portal:finish", "portal:upgrade",
+                 "portal:upgrade_done", "portal:account", "accounts:home", "assistant:ask"]
+        for name in names:
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 302, name)
+            self.assertIn("/account/login/", resp["Location"], name)

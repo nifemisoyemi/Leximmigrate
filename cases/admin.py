@@ -121,6 +121,9 @@ class DocumentAdmin(admin.ModelAdmin):
             from django.utils import timezone
             obj.original_filename = obj.file.name.rsplit("/", 1)[-1]
             obj.size_bytes = obj.file.size
+            from cases.files import sniff
+            found = sniff(obj.file)
+            obj.content_type = found[1] if found else ""
             obj.status = Document.Status.APPROVED
             obj.reviewed_by = request.user
             obj.reviewed_at = timezone.now()
@@ -149,7 +152,7 @@ class DocumentAdmin(admin.ModelAdmin):
     @admin.display(description="File")
     def file_link(self, obj):
         if obj.file:
-            return format_html('<a href="{}" target="_blank">open</a>', obj.file.url)
+            return format_html('<a href="{}" target="_blank" rel="noopener">open</a>', obj.download_url)
         return "—"
 
     @admin.action(description="Approve selected documents")

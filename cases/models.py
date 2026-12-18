@@ -9,6 +9,8 @@ settings.AUTH_USER_MODEL, never a direct import of the User class.
 from django.conf import settings
 from django.db import models
 
+from cases.paths import document_upload_path
+
 
 # --- Leads (questionnaire result BEFORE an account exists) -------------------
 class Lead(models.Model):
@@ -147,7 +149,9 @@ class Document(models.Model):
     case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="documents")
     category = models.ForeignKey("catalog.DocumentCategory", on_delete=models.PROTECT, related_name="documents")
 
-    file = models.FileField(upload_to="case_documents/")   # DO Spaces via django-storages later
+    # Stored under a random name and only ever served through cases.files.document_file
+    # (login + ownership check). Never link to file.url directly.
+    file = models.FileField(upload_to=document_upload_path)
     original_filename = models.CharField(max_length=255)
     content_type = models.CharField(max_length=100, blank=True)
     size_bytes = models.PositiveBigIntegerField(default=0)
@@ -159,6 +163,12 @@ class Document(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="reviewed_documents")
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_note = models.TextField(blank=True)   # shown to client on rejection / needs-revision
+
+    @property
+    def download_url(self):
+        """The private link for this file (login and ownership checked)."""
+        from django.urls import reverse
+        return reverse("document_file", args=[self.pk])
 
     @property
     def is_visible(self):
@@ -220,6 +230,9 @@ class Message(models.Model):
                                on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    # The client questions (from Get Help) this message answers, so the
+    # Messages page can show it as a reply to what they wrote.
+    replies_to = models.ManyToManyField("HelpRequest", blank=True, related_name="replies")
 
     class Meta:
         ordering = ["-created_at"]

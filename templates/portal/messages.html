@@ -7,13 +7,22 @@
   <h1 class="app-h1">Updates about your case</h1>
   <p class="app-sub">Every important update is saved here, newest first, so you never have to search your email for it.</p>
 
+  <a href="{% url 'portal:help_message' %}?from=messages" class="msg-compose">
+    <span class="msg-compose-ico" aria-hidden="true">✎</span>
+    <span class="msg-compose-text"><strong>Write to our team</strong><span>A real person replies within 1 to 3 business days.</span></span>
+    <span class="msg-compose-go" aria-hidden="true">→</span>
+  </a>
+
   {% for message in inbox %}
     <article class="msg{% if message.is_new %} msg-new{% endif %}">
       <div class="msg-head">
-        <span class="msg-kind">{% if message.kind == "attorney" %}From your attorney{% else %}Case update{% endif %}</span>
+        <span class="msg-kind">{% if message.replies_to.all %}<span class="msg-reply-tag">↩ Reply to your message</span>{% elif message.kind == "attorney" %}From your attorney{% else %}Case update{% endif %}</span>
         <span class="msg-date">{{ message.created_at|date:"M j, Y" }}</span>
       </div>
       <h3>{% if message.is_new %}<span class="msg-dot" aria-hidden="true"></span>{% endif %}{{ message.subject }}{% if message.is_new %} <span class="msg-pill">New</span>{% endif %}</h3>
+      {% for q in message.replies_to.all %}
+        <blockquote class="msg-quote"><span>You wrote on {{ q.created_at|date:"M j" }} · {{ q.get_topic_display }}</span>{{ q.message|truncatechars:220 }}</blockquote>
+      {% endfor %}
       <div class="msg-body">{{ message.body|linebreaks }}</div>
       {% if message.action_url %}
         <a href="{{ message.action_url }}" class="btn btn-ghost btn-sm">{{ message.action_label|default:"Open" }}</a>
@@ -22,6 +31,4 @@
   {% empty %}
     <div class="step-card"><p>No messages yet. When something happens on your case, you will see it here.</p></div>
   {% endfor %}
-
-  <p class="app-sub" style="margin-top:26px">Need to tell us something? <a href="{% url 'portal:help_message' %}" style="color:var(--brand);font-weight:600">Write to our team</a>. A real person replies within 1 to 3 business days.</p>
 {% endblock %}

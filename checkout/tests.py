@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 import stripe
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import User
@@ -204,7 +204,25 @@ class PayTests(CheckoutTestBase):
                          self.enhanced.price_cents)
 
 
+@override_settings(STRIPE_WEBHOOK_SECRET="whsec_test")
 class WebhookTests(CheckoutTestBase):
+    def test_no_secret_configured_refuses_everything(self):
+        user, lead, payment = self.make_paid_setup()
+        event = {"type": "checkout.session.completed",
+                 "data": {"object": self.stripe_session_dict(payment)}}
+        with override_settings(STRIPE_WEBHOOK_SECRET=""), \
+                patch("checkout.views.stripe.Webhook.construct_event", return_value=event):
+            resp = self.client.post(reverse("stripe_webhook"), data=b"{}", content_type="application/json")
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(Case.objects.count(), 0)
+
+    def test_wrong_amount_is_not_fulfilled(self):
+        user, lead, payment = self.make_paid_setup()
+        session = dict(self.stripe_session_dict(payment), amount_total=1)
+        _fulfill(session)
+        payment.refresh_from_db()
+        self.assertNotEqual(payment.status, Payment.Status.PAID)
+
     def test_bad_signature_is_rejected(self):
         with patch("checkout.views.stripe.Webhook.construct_event",
                    side_effect=stripe.SignatureVerificationError("bad", "sig")):

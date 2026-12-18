@@ -24,6 +24,18 @@ class Command(BaseCommand):
             out("Acuity keys are not set (ACUITY_USER_ID and ACUITY_API_KEY in .env).")
             return
         cache.delete(f"acuity:all:{email.lower()}")
+        import requests
+        try:
+            status = requests.get(acuity.API_URL, params={"max": 1},
+                                  auth=(str(settings.ACUITY_USER_ID), settings.ACUITY_API_KEY), timeout=6).status_code
+        except Exception:
+            status = None
+        if status == 401:
+            out("Acuity says the User ID or API key is wrong (401). Copy them again from Acuity → Integrations → API.")
+            return
+        if status == 403:
+            out("Acuity refused (403). The keys are right, but Acuity only allows its API on the Premium plan.")
+            return
         rows = acuity._fetch_all(email)
         if rows is None:
             out("Could not reach Acuity. Check the keys in .env (no spaces after =) and your internet.")

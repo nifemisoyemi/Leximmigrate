@@ -100,6 +100,15 @@
   </aside>
 
   <main class="app-main">
+    {% if nav_cases %}
+    {# Shown only while the sidebar is collapsed, when the service list is hidden. #}
+    <div class="svc-banner" role="note">
+      <span>Viewing <strong>{{ nav_case.application_type.display_name }}</strong></span>
+      <span class="svc-banner-switch">Switch to
+        {% for c in nav_cases %}{% if c.id != nav_case.id %}<a href="{% url 'portal:switch_case' c.id %}">{{ c.application_type.display_name }}</a>{% endif %}{% endfor %}
+      </span>
+    </div>
+    {% endif %}
     {% block portal %}{% endblock %}
   </main>
   {% if nav_assistant and active != 'assistant' %}
@@ -119,7 +128,7 @@
       <input type="text" name="question" maxlength="800" placeholder="Type your question" aria-label="Your question" required>
       <button type="submit">Ask</button>
     </form>
-    <div class="fab-foot"><span>Not legal advice</span><a href="{% url 'portal:help_message' %}">Talk to a person</a></div>
+    <div class="fab-foot"><a href="{% url 'assistant:ask' %}">Go to chat</a><a href="{% url 'portal:help_message' %}">Talk to a person</a></div>
   </div>
   <button type="button" class="fab" id="fabBtn" aria-controls="fabPanel" aria-expanded="false">{% icon "message-circle" %}Ask a question</button>
   {% endif %}

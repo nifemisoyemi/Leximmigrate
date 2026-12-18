@@ -94,15 +94,26 @@
     if (!('IntersectionObserver' in window)) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var items = document.querySelectorAll(
-      'main section .sec-head, .tier, .apptype, .svc-card, .inc-list li, .form-rows li, .steps3 > *, .bio, .quote, .faq-item');
+      'main section .sec-head, .tier, .apptype, .svc-card, .svc-row, .path .step, .stat, .inc-list li, ' +
+      '.form-rows li, .steps3 > *, .bio, .quote, .faq-item, .final .wrap > *');
     if (!items.length) return;
     document.documentElement.classList.add('reveal-on');
     var seen = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
-        if (entry.isIntersecting) { entry.target.classList.add('in'); seen.unobserve(entry.target); }
+        // Fade in whichever way you scroll: when an item leaves the screen it
+        // resets, remembering which edge it left by, so it slides in from that side.
+        var el = entry.target;
+        if (entry.isIntersecting) { el.classList.remove('above'); el.classList.add('in'); }
+        else { el.classList.remove('in'); el.classList.toggle('above', entry.boundingClientRect.top < 0); }
       });
-    }, { rootMargin: '0px 0px -8% 0px' });
-    items.forEach(function (el) { el.classList.add('reveal'); seen.observe(el); });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
+    items.forEach(function (el) {
+      // Items side by side (service rows, steps, stats) arrive one after another.
+      var siblings = Array.prototype.filter.call(el.parentNode.children, function (c) { return c.matches(el.tagName); });
+      var i = siblings.indexOf(el);
+      if (i > 0) el.style.transitionDelay = Math.min(i, 6) * 90 + 'ms';
+      el.classList.add('reveal'); seen.observe(el);
+    });
   })();
 </script>
 

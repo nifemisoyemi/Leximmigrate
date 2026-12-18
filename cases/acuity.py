@@ -98,6 +98,10 @@ def _fetch_all(email):
             auth=(str(settings.ACUITY_USER_ID), settings.ACUITY_API_KEY),
             timeout=6,
         )
+        if response.status_code == 403:
+            # Acuity only allows its API on the Premium plan.
+            logger.warning("Acuity refused the API request (403): the plan does not include API access")
+            return None
         response.raise_for_status()
         rows = [r for r in response.json()
                 if (r.get("email") or "").lower() == email.lower() and not r.get("canceled")]

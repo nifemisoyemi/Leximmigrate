@@ -1,75 +1,95 @@
-{% extends "base.html" %}
+{% extends "legal/base_legal.html" %}
 
 {% block title %}Terms of Service — LexImmigrate{% endblock %}
+{% block legal_title %}Terms of Service{% endblock %}
 
-{% block content %}
-<section class="legal">
-  <div class="wrap legal-wrap">
+{% block legal_summary %}
+<h2>In plain words</h2>
+<ul>
+  <li><b>We're a real law firm.</b> LexImmigrate is run by YSL Immigration Lawyers. Using the site is not the same as hiring us; buying a package is.</li>
+  <li><b>You get what your package lists.</b> Prices are one-time and shown before you pay. Government fees are separate.</li>
+  <li><b>No one can promise an approval.</b> Only the U.S. government decides immigration cases.</li>
+  <li><b>Be truthful.</b> Your application depends on accurate information and real documents.</li>
+</ul>
+{% endblock %}
 
-    {# REMOVE this banner once Yohana approves the final text #}
-    <div class="draft-banner">DRAFT — pending attorney review. Not yet published terms.</div>
+{% block legal_body %}
+<p class="lg-lead">These terms are the agreement between you and the firm for your use of LexImmigrate (the website, the eligibility check and the client portal). By using the site, taking the eligibility check, creating an account or buying a package, you agree to them.</p>
 
-    <span class="eyebrow">Legal</span>
-    <h1>Terms of Service</h1>
-    <p class="legal-updated">Last updated: [DATE — set on approval]</p>
+<h2>Who we are</h2>
+<p>LexImmigrate is operated by <strong>[Law Office of Yohana Saucedo, P.C. — confirm exact entity name]</strong>, doing business as <strong>YSL Immigration Lawyers</strong> ("the firm," "we," "us"), a Texas immigration law firm founded by attorney Yohana Saucedo. Offices: 4100 Duval Rd, Ste 4-207, Austin, TX 78759, and 201 W Hillside Rd, Ste 18, Laredo, TX 78041. Phone (888) 499-7053.</p>
+<p>LexImmigrate is a way to work with a real law firm online. It is not a forms website, and it is not affiliated with U.S. Citizenship and Immigration Services (USCIS) or any other government agency.</p>
 
-    <p class="legal-intro">These terms are the agreement between you and YSL Immigration Lawyers for your use of the LexImmigrate platform. By using the site, completing the eligibility check, creating an account, or purchasing a package, you agree to them. Please read them — they're shorter than most.</p>
+<h2>What you can do on LexImmigrate</h2>
+<p>Today the platform offers help with these services: U.S. Citizenship (Form N-400), Green Card Renewal or Replacement (Form I-90), DACA Renewal, Work Permit (Form I-765), and Immigration Records Requests (FOIA). We may add, change or stop offering a service. A change never takes away what you already paid for.</p>
+<p>Each service has one or more packages, such as <strong>DIY</strong>, <strong>Attorney Review</strong>, <strong>Enhanced</strong>, <strong>Full Service</strong> or a single <strong>Flat Fee</strong>. What each package includes (for example, attorney review of your documents, attorney meetings, or the firm preparing and filing for you) is listed on the package page when you buy it, and that list is what you are buying.</p>
 
-    <h2>1. Who we are</h2>
-    <p>LexImmigrate is operated by <strong>YSL Immigration Lawyers</strong> ("the Firm," "we," "us"), a Texas law firm founded by attorney Yohana Saucedo, with offices in Austin and Laredo, Texas. LexImmigrate is a way of working with a real law firm — it is not a self-help forms website and not a substitute for one.</p>
+<h2>The eligibility check is not legal advice</h2>
+<p>The free eligibility check is an automated set of questions. Its result is an <strong>estimate</strong> based on your answers and the government's published requirements. It is general information, not legal advice, and it does not make you a client. Our recommended package is a suggestion; the choice is yours. See the <a href="{% url 'legal_notice' %}">Attorney–Client Notice</a> for when you become a client.</p>
 
-    <h2>2. What the eligibility check is — and isn't</h2>
-    <p>The free eligibility check gives you an <strong>estimate</strong> of whether you likely qualify for the immigration benefit in question, based on your answers and current USCIS requirements. It is general information, not legal advice, and it does not create an attorney–client relationship. A licensed attorney confirms your eligibility before anything is filed. When that relationship begins, and what it covers, is explained in our <a href="{% url 'legal_notice' %}">Attorney–Client Notice</a>.</p>
+<h2>Who can use LexImmigrate</h2>
+<p>You must be at least 18 years old and able to enter into a contract. Each account is for one person and their own case. You agree that the information you give us, in the eligibility check, your account and your case, is true, complete and current.</p>
 
-    <h2>3. Eligibility to use the platform</h2>
-    <p>You must be at least 18 years old and able to enter a binding contract. You agree to provide accurate, complete, and current information — in the questionnaire, in your account, and in your case. Immigration filings depend on the truth of what you tell us; inaccurate information can harm your application and is grounds for the Firm to withdraw from representation.</p>
+<h2>Your account</h2>
+<p>Keep your password private and don't share your account. You are responsible for what happens in it. If you think someone else has used your account, tell us right away at <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a>.</p>
 
-    <h2>4. Your account</h2>
-    <p>You are responsible for keeping your login credentials confidential and for activity under your account. Tell us immediately at [SUPPORT EMAIL] if you believe your account has been accessed without authorization. We strongly recommend enabling two-factor authentication.</p>
+<h2>Prices and payment</h2>
+<ul>
+  <li><strong>One-time price.</strong> Each package has one price, shown before you pay. Some packages show an introductory price; the price you see at checkout is the price you pay.</li>
+  <li><strong>Payments go through Stripe.</strong> We never see or store your full card number.</li>
+  <li><strong>Government filing fees are separate.</strong> USCIS and other agencies charge their own fees, which you pay to them directly. We show you the current official fees, but the government sets and can change them.</li>
+  <li><strong>Upgrades.</strong> You can move up to a higher package for the same service at any time by paying the difference shown in your account.</li>
+  <li><strong>Price changes</strong> never affect a package you have already bought.</li>
+</ul>
 
-    <h2>5. Packages, pricing, and payment</h2>
-    <ul>
-      <li>Each package (DIY, Enhanced, Full Service) is a <strong>one-time fee</strong> for the services listed on the package page at the time of purchase. The scope of legal services in each package is defined in the engagement agreement you receive when you purchase.</li>
-      <li><strong>Government filing fees are separate.</strong> USCIS charges its own fees, which you pay directly to the government and which we do not control. We tell you what they are, but USCIS may change them.</li>
-      <li>Payments are processed by Stripe. Prices may change, but a change never affects a package you have already purchased.</li>
-      <li>Attorney time included in a package ([e.g., 60 or 120 minutes]) is usable as described in your package and engagement agreement.</li>
-    </ul>
+<h2>Refunds</h2>
+<p>Packages are one-time purchases and are generally not refundable, which is why the eligibility check is free and why you can ask us to contact you before you buy. <strong>[ATTORNEY TO REVIEW: Texas Disciplinary Rule 1.15(d) requires refunding any advance fee that has not been earned when representation ends. Confirm the wording here, for example: "If the firm has not yet begun work on your case, or if representation ends early, we will refund any part of the fee that has not been earned, as required by the Texas Disciplinary Rules of Professional Conduct."]</strong></p>
 
-    <h2>6. Refunds</h2>
-    <p>[REFUND POLICY — FIRM DECISION PENDING. Placeholder structure: e.g., "If you have not yet used attorney time or submitted documents for review, you may request a full refund within X days of purchase. After services have begun, refunds are prorated / handled as described in your engagement agreement." Must align with Texas bar rules on fee refunds.]</p>
+<h2>Attorney meetings</h2>
+<p>If your package includes attorney meetings, you book them in the portal under <strong>Appointments</strong>. Scheduling is handled by Acuity Scheduling. Meetings cover your own case and are part of your package. If you need to cancel or move a meeting, please do it at least <strong>[24 hours — confirm]</strong> ahead so the time can go to another client.</p>
 
-    <h2>7. No guarantee of outcome</h2>
-    <p>Only the U.S. government decides immigration applications. We cannot and do not guarantee that any application will be approved, that USCIS will act within any particular time, or that the law will not change while your application is pending. What we promise is the diligent, competent work described in your package.</p>
+<h2>Messages and response times</h2>
+<p>You can write to our team from <strong>Get Help</strong>. A real person replies within 1 to 3 business days, by email and in <strong>Messages</strong>. The portal is not for emergencies. If you are detained, have a court date, or have a government deadline coming up, call the firm at (888) 499-7053 right away.</p>
 
-    <h2>8. Your responsibilities</h2>
-    <ul>
-      <li>Provide truthful, complete information and genuine documents.</li>
-      <li>Respond to requests and deadlines in your case — immigration deadlines are often unforgiving.</li>
-      <li>Keep your contact information current so we can reach you.</li>
-      <li>Review anything we prepare for you before it is filed.</li>
-    </ul>
+<h2>The portal assistant</h2>
+<p>The portal may offer an automated assistant ("Ask a question") powered by an AI model from Anthropic. It explains how the portal works and what your steps are, using LexImmigrate's own guides and the status of your case. It is <strong>not an attorney and does not give legal advice</strong>, and like any automated tool it can be wrong. Check anything important with our team. Please don't type A-Numbers, Social Security numbers or other identity numbers into it. See the <a href="{% url 'legal_privacy' %}">Privacy Policy</a> for what it receives.</p>
 
-    <h2>9. Acceptable use</h2>
-    <p>You agree not to misuse the platform — including attempting to access other users' information, probing or disrupting the platform's security, uploading malicious files, scraping the site, using it to send spam, or using it for any unlawful purpose. We may suspend or terminate access for violations; if you have an active matter with the Firm, any withdrawal from representation will follow the applicable professional rules.</p>
+<h2>Study materials</h2>
+<p>Packages for U.S. Citizenship may include a study program with flashcards and practice tests based on the official USCIS civics questions. It is practice only. Passing a practice test does not mean you will pass the real test, and the official USCIS materials control if anything differs.</p>
 
-    <h2>10. Intellectual property</h2>
-    <p>The platform — its design, text, guides, and software — belongs to the Firm or its licensors. You may use it for your own case, not copy or resell it. Your documents remain yours; you give us permission to store and use them as needed to provide your services.</p>
+<h2>No guarantee of results</h2>
+<p>Only the U.S. government decides immigration applications. We cannot promise that an application will be approved, that a government agency will act within any time frame, or that the law won't change while your case is pending. What we promise is careful, competent work within the package you chose.</p>
 
-    <h2>11. Third-party services</h2>
-    <p>Parts of the platform rely on third-party services (for example, Stripe for payments and Cal.com for scheduling). Their terms govern your direct use of those services. Links to official government resources, including USCIS, are provided for convenience; the government's sites and rules control over anything we summarize.</p>
+<h2>Your responsibilities</h2>
+<ul>
+  <li>Give us truthful, complete information and genuine documents.</li>
+  <li>Upload what your steps ask for, and respond to requests and deadlines. Immigration deadlines can be strict.</li>
+  <li>Keep your email and phone number current so we can reach you.</li>
+  <li>Review anything prepared for you before it is filed, and sign only what is accurate.</li>
+</ul>
+<p>False information or documents can harm your case and may lead the firm to stop working on it, as the professional rules allow.</p>
 
-    <h2>12. Disclaimers and limits on liability</h2>
-    <p>[ATTORNEY REVIEW REQUIRED — proposed draft:] The platform is provided "as is." To the fullest extent permitted by law, the Firm disclaims warranties about the platform's uninterrupted or error-free operation, and the Firm's total liability arising out of your use of the <em>platform itself</em> is limited to the amount you paid for your package. <strong>Nothing in these terms limits the Firm's professional responsibility for legal services performed under an engagement agreement, or any liability that cannot be limited by law.</strong></p>
+<h2>Acceptable use</h2>
+<p>Don't misuse LexImmigrate. That includes trying to see other people's information, testing or disrupting the site's security, uploading harmful files, copying the site with automated tools, or using it for anything unlawful. We may suspend an account that does. If you have an active case, any end to our work will follow the professional rules that apply to lawyers.</p>
 
-    <h2>13. Governing law and disputes</h2>
-    <p>These terms are governed by Texas law. Any dispute arising out of them will be resolved in the state or federal courts located in [Travis County / COUNTY — FIRM DECISION], Texas. [OPTIONAL — FIRM DECISION: arbitration clause instead? Flag: consumer arbitration clauses have trade-offs; attorney to decide.]</p>
+<h2>Your documents and our content</h2>
+<p>Your documents stay yours. You allow us to store and use them only as needed to provide your services. The site's design, text, guides and software belong to the firm or its licensors; you may use them for your own case but may not copy, resell or republish them.</p>
 
-    <h2>14. Changes to these terms</h2>
-    <p>We may update these terms. If we make significant changes, we will notify account holders by email before the changes take effect. Your continued use of the platform after that means the updated terms apply. Changes do not retroactively alter the engagement agreement for a package you already purchased.</p>
+<h2>Other companies we rely on</h2>
+<p>Parts of LexImmigrate run on services from other companies, such as Stripe (payments), Acuity Scheduling (meetings) and Anthropic (the portal assistant). Their own terms apply to your direct use of their services. Links to government websites, including USCIS, are for convenience; the government's own rules and forms control over any summary on our site.</p>
 
-    <h2>15. Contact</h2>
-    <p>YSL Immigration Lawyers · yohana@attorneysaucedo.com · info@leximmigrate.com</p>
+<h2>Closing your account</h2>
+<p>You can ask to close your account from <strong>Account settings → Close account</strong>. Closing it doesn't cancel a package or entitle you to a refund by itself, and the firm keeps client records for as long as the law and professional rules require.</p>
 
-  </div>
-</section>
+<h2>Limits on liability</h2>
+<p><strong>[ATTORNEY TO REVIEW.]</strong> The website and portal are provided "as is." To the extent the law allows, the firm does not promise that they will always be available or free of errors, and the firm's total liability for your use of the website itself is limited to what you paid for your package. Nothing in these terms limits the firm's professional responsibility for legal services, or any liability that the law does not allow to be limited.</p>
+
+<h2>Governing law and disputes</h2>
+<p>Texas law governs these terms. Any dispute about them will be decided in the state or federal courts located in <strong>[Travis County or Webb County — confirm]</strong>, Texas.</p>
+
+<h2>Changes to these terms</h2>
+<p>We may update these terms. If a change is significant, we will email account holders before it takes effect. Changes never alter what is included in a package you already bought.</p>
+
+<h2>Contact</h2>
+<p>YSL Immigration Lawyers · <a href="mailto:info@leximmigrate.com">info@leximmigrate.com</a> · (888) 499-7053</p>
 {% endblock %}

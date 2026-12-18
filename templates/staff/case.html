@@ -33,7 +33,7 @@
             {% for doc in group.docs %}
             <div class="staff-doc s-{{ doc.status }}">
               <div class="staff-doc-top">
-                <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
+                <a href="{{ doc.download_url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
                 <span class="doc-status">{{ doc.get_status_display }}</span>
               </div>
               <div class="staff-decide">
@@ -66,7 +66,7 @@
         <h2>Files from us to the client</h2>
         {% for doc in firm_docs %}
           <div class="staff-doc"><div class="staff-doc-top">
-            <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
+            <a href="{{ doc.download_url }}" target="_blank" rel="noopener" class="staff-file">{{ doc.original_filename }} <span aria-hidden="true">↗</span></a>
             <span class="doc-status">{{ doc.category.name }} · {{ doc.uploaded_at|date:"M j" }}</span>
           </div></div>
         {% endfor %}

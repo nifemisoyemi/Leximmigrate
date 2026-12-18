@@ -209,9 +209,13 @@ def _message(request, case):
         return
     message = Message.objects.create(case=case, kind=Message.Kind.ATTORNEY, subject=subject[:200],
                                      body=body, sender=request.user)
+    # A reply answers the client's open questions; remember which ones, so the
+    # client sees it as a reply to what they wrote.
+    open_questions = list(case.help_requests.filter(answered_at__isnull=True))
+    if open_questions:
+        message.replies_to.set(open_questions)
     send_attorney_message(message)
-    # A reply answers the client's open questions.
-    case.help_requests.filter(answered_at__isnull=True).update(
+    case.help_requests.filter(id__in=[q.id for q in open_questions]).update(
         answered_at=timezone.now(), answered_by=request.user)
     messages.success(request, "Message sent. It is in the client's portal, and they were emailed.")
 
@@ -231,9 +235,13 @@ def _upload(request, case):
     if not upload or not category:
         messages.error(request, "Choose a file and what it is.")
         return
+    from cases.files import sniff
+    if upload.size > 50 * 1024 * 1024 or not (sniff(upload) or upload.name.lower().endswith(".zip")):
+        messages.error(request, "Upload a PDF, JPG, PNG or ZIP file under 50 MB.")
+        return
     document = Document.objects.create(
         case=case, category=category, file=upload, original_filename=upload.name[:255],
-        content_type=getattr(upload, "content_type", "") or "", size_bytes=upload.size,
+        content_type=(sniff(upload) or ("", ""))[1], size_bytes=upload.size,
         status=Document.Status.APPROVED, reviewed_by=request.user, reviewed_at=timezone.now(),
     )
     send_records_ready(document)
